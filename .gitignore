@@ -95,3 +95,15 @@ _fix_zh.py
 _test_py.py
 _fix_sp.py
 _fix_vue_files.py
+
+
+# === Database ===
+*.db
+*.db-shm
+*.db-wal
+
+# === Temp / generated ===
+*.VUE_TEMP_SCRIPT
+_script_part.vue
+_head_part.txt
+_tail_part.txt
