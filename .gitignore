@@ -1,0 +1,97 @@
+# === Dependencies ===
+node_modules/
+
+# === Build output ===
+dist/
+build/
+
+# === Environment & Secrets ===
+.env
+.env.local
+.env.*.local
+backend-node/.env
+*.log
+
+# === IDE ===
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# === OS ===
+.DS_Store
+Thumbs.db
+
+# === Python temp ===
+__pycache__/
+*.pyc
+*.pyo
+_fix_*.py
+_fix_*.js
+_*.py
+_*.js
+_*.txt
+_*.part.txt
+*.egg-info/
+
+# === Uploads ===
+backend-node/data/uploads/*
+backend/data/uploads/*
+!backend-node/data/uploads/.gitkeep
+
+# === Project specific ===
+frontend/vite.log
+frontend_err.log
+backend_err.log
+backend_out.log
+frontend_out.log
+test.txt
+SEARCH_UPDATED.txt
+fix_*.py
+fix_*.js
+fix_enc.py
+fix_fishbone.js
+fix_patches.js
+fix_patches.py
+fix_settings.py
+head_part.txt
+tail_part.txt
+_fix_all2.py
+_fix_backend.py
+_fix_backend2.py
+_fix_errors.py
+_fix_home.py
+_fix_idx.py
+_fix_idx2.py
+_fix_lang.py
+_fix_quotes.py
+_fix_rest.py
+_fix_result.py
+_fix_result2.py
+_fix_router.py
+_fix_searchpage.py
+_fix_settings.py
+_fix_sp.py
+_fix_sp2.py
+_fix_toggle.py
+_fix_vues.py
+_fx.py
+_fx2.py
+_fx_vue.py
+_rb.py
+_rebuild_rp.py
+_check_file.py
+_check_html.py
+_check_keys.py
+_check_vue.py
+_write_vue.js
+_write_vue_full.js
+_write_settings.py
+_fix_vue.py
+_fix_vue2.py
+_fix_all.js
+_fix_zh.py
+_test_py.py
+_fix_sp.py
+_fix_vue_files.py
