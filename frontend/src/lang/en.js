@@ -118,5 +118,17 @@ const en = {
   "btn_start_analysis": "One-Click Analysis"
 ,
   "config_url_header_full": "Data Collection Config"
+,
+  "resume_multi_hint": "Supports multiple files (pdf/doc/docx/txt/images). Upload multiple resumes for candidate ranking.",
+  "resume_count": "Found",
+  "resume_resumes": "resumes uploaded",
+  "candidate_rank": "Rank",
+  "candidate_name": "Name",
+  "candidate_score": "Score",
+  "candidate_conclusion": "Match Assessment",
+  "candidate_strength": "Strengths",
+  "candidate_weakness": "Weaknesses",
+  "top_n_config": "Candidate Display Count",
+  "top_n_label": "Show top N candidates after multi-resume analysis"
 }
 export default en

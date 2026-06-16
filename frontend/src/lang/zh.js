@@ -116,5 +116,18 @@ const zh = {
   "config_url_header_full": "数据采集配置"
 ,
   "btn_start_analysis": "一键分析"
+
+,
+  "resume_multi_hint": "支持多份文件（pdf/doc/docx/txt/图片）。可一次性上传多份简历，系统将对所有简历进行排名分析",
+  "resume_count": "共",
+  "resume_resumes": "份简历已上传",
+  "candidate_rank": "排名",
+  "candidate_name": "姓名",
+  "candidate_score": "得分",
+  "candidate_conclusion": "匹配评价",
+  "candidate_strength": "优势",
+  "candidate_weakness": "不足",
+  "top_n_config": "候选人显示数量",
+  "top_n_label": "多份简历分析后显示前 N 名候选人"
 }
 export default zh

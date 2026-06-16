@@ -1,9 +1,10 @@
-﻿<template>
+﻿﻿﻿﻿<template>
   <div style="max-width: 920px; margin: 0 auto; padding: 24px">
     <h2 style="margin-bottom: 4px; font-size: 22px; color: #303133">{{ t("app_title") }}</h2>
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:24px">
       <div><p style="color: #909399; font-size: 13px">{{ t("app_subtitle") }}</p></div>
       <div style="display:flex;align-items:center;gap:8px">
+        <el-button @click="$router.push('/config')" size="small">⚙️ {{ t("btn_config") }}</el-button>
         <span style="font-size:12px;color:#999">{{ t("lang_label") }}</span>
         <el-select v-model="currentLang" size="small" style="width:130px" @change="handleLangChange">
           <el-option :label="t('lang_zh')" value="zh-CN" />
@@ -24,16 +25,7 @@
         <el-form-item :label="t('form_jd_text')">
           <el-input v-model="form.jdText" type="textarea" :rows="4" :placeholder="t('jd_placeholder')" />
         </el-form-item>
-        <el-divider style="margin:8px 0">
-          <el-tag size="small" type="success">{{ isChinese ? "或" : "OR" }}</el-tag>
-        </el-divider>
-        <el-form-item :label="t('form_jd_url')">
-          <div style="display:flex;gap:8px">
-            <el-input v-model="form.jdUrl" :placeholder="t('url_placeholder')" style="flex:1" />
-            <el-button @click="fetchJdFromUrl" :loading="fetchingUrl" type="primary" :disabled="!form.jdUrl">{{ t("btn_fetch") }}</el-button>
-          </div>
-          <div style="font-size:12px;color:#909399;margin-top:4px">{{ t("fetch_url_hint") }}</div>
-        </el-form-item>
+
       </el-form>
     </el-card>
 
@@ -60,12 +52,8 @@
           <el-tag size="small" type="warning">{{ isChinese ? "可选" : "Optional" }}</el-tag>
         </div>
       </template>
-      <el-upload ref="uploadRef" :auto-upload="false" :show-file-list="true" accept=".pdf,.doc,.docx,.txt,.png,.jpg,.jpeg,.bmp,.webp" :limit="1" :on-change="handleFileChange">
-        <el-button size="small" type="primary">{{ t("resume_upload_btn") }}</el-button>
-        <template #tip>
-          <div style="font-size: 12px; color: #999; margin-top: 4px">{{ t("resume_type_hint") }}</div>
-        </template>
-      </el-upload>
+      <div style="display:flex;flex-direction:column;gap:8px"><div><input type="file" ref="fileInputRef" multiple accept=".pdf,.doc,.docx,.txt,.png,.jpg,.jpeg,.bmp,.webp" style="display:none" @change="handleNativeFileSelect" /><el-button size="small" type="primary" @click="$refs.fileInputRef.click()">{{ t("resume_upload_btn") }}</el-button><span style="margin-left:8px;font-size:12px;color:#909399">{{ uploadedFiles.length > 0 ? (isChinese ? "已选择 " + uploadedFiles.length + " 份文件" : uploadedFiles.length + " files selected") : "" }}</span></div></div>
+        <div style="font-size:12px;color:#909399;margin-top:4px">{{ t("resume_multi_hint") }}</div>
     </el-card>
 
     <!-- Data Collection -->
@@ -119,9 +107,7 @@ import api from "../api/http"
 
 const { t, currentLang, isChinese, switchLang } = useLang()
 const router = useRouter()
-const uploadRef = ref()
 const loading = ref(false)
-const fetchingUrl = ref(false)
 const uploadedFile = ref<File | null>(null)
 
 const form = reactive({
@@ -136,9 +122,23 @@ function addUrl() { form.urls.push(""); form.urlTypes.push("company") }
 function removeUrl(idx: number) { form.urls.splice(idx, 1); form.urlTypes.splice(idx, 1) }
 function openUrl(url: string) { if (url) window.open(url, "_blank") }
 
-function handleFileChange(file: any) {
-  uploadedFile.value = file.raw || file
-  console.log("[SearchPage] File selected:", uploadedFile.value?.name)
+// Multi-file upload handler using native file input
+const fileInputRef = ref<any>(null)
+const uploadedFiles = ref<File[]>([])
+function handleNativeFileSelect(e: any) {
+  const files = e.target?.files
+  if (!files || files.length === 0) return
+  for (const file of files) {
+    if (file instanceof File) {
+      const exists = uploadedFiles.value.some(f => f.name === file.name && f.size === file.size)
+      if (!exists) {
+        uploadedFiles.value.push(file)
+      }
+    }
+  }
+  console.log("[SearchPage] Files selected:", uploadedFiles.value.length, uploadedFiles.value.map(f=>f.name))
+  // Reset input so same files can be re-selected
+  if (fileInputRef.value) fileInputRef.value.value = ""
 }
 
 function handleLangChange(val: string) {
@@ -152,22 +152,25 @@ function isValidJD(text: string): boolean {
   return keywords.some(k => lower.includes(k))
 }
 
-async function fetchJdFromUrl() {
-  if (!form.jdUrl.trim()) return
-  fetchingUrl.value = true
+// Read which analysis categories and sub-nodes are enabled
+function getEnabledAnalysisNodes() {
   try {
-    const res = await api.post("/tasks/fetch-url", { url: form.jdUrl })
-    const text = res.data.text || ""
-    if (text.length > 50) {
-      form.jdText = text
-      ElMessage.success(isChinese.value ? "抓取成功" : "Fetched successfully")
-    } else {
-      ElMessage.warning(isChinese.value ? "未能从该URL提取到有效内容" : "Could not extract content from URL")
+    const cfg = JSON.parse(localStorage.getItem("global_config") || "{}")
+    const enabledCats = cfg.analysisNodes ? cfg.analysisNodes.filter((n: any) => n.enabled).map((n: any) => n.id) : ["position", "company", "profile", "resume", "interview"]
+    const enabledSubs: string[] = []
+    if (cfg.categoryNodes) {
+      for (const catId of Object.keys(cfg.categoryNodes)) {
+        const cat = cfg.categoryNodes[catId]
+        if (cat.enabled && cat.subNodes) {
+          for (const sub of cat.subNodes) {
+            if (sub.enabled) enabledSubs.push(sub.id)
+          }
+        }
+      }
     }
-  } catch (e: any) {
-    ElMessage.error(isChinese.value ? "抓取失败: " + (e.response?.data?.error || e.message) : "Fetch failed: " + (e.response?.data?.error || e.message))
-  } finally {
-    fetchingUrl.value = false
+    return { categories: enabledCats, subNodes: enabledSubs }
+  } catch(e) {
+    return { categories: ["position", "company", "profile", "resume", "interview"], subNodes: [] }
   }
 }
 
@@ -186,7 +189,10 @@ function getShowUrlCollection() {
 }
 
 async function handleStart() {
-  // Validation 1: Job info (text or URL)
+  console.log("[SearchPage] handleStart called");
+  console.log("[SearchPage] Form state:", JSON.stringify({jdText: form.jdText.substring(0,50), companyName: form.companyName}));
+  console.log("[SearchPage] Uploaded files:", uploadedFiles.value.length);
+  console.log("[SearchPage] Validation 1: Job info check"); // Validation 1: Job info (text or URL)
   const hasText = form.jdText.trim().length > 0
   const hasUrl = form.jdUrl.trim().length > 0
   if (!hasText && !hasUrl) {
@@ -200,14 +206,15 @@ async function handleStart() {
     return
   }
 
-  // Validation 3: AI model
+  console.log("[SearchPage] Validation 3: AI model check"); // Validation 3: AI model
   try {
     const cfg = JSON.parse(localStorage.getItem("global_config") || "{}")
-    const idx = cfg.defaultModelIdx ?? -1
     const ms = cfg.models || []
+    const idx = cfg.defaultModelIdx ?? -1
+    const hasValidModel = ms.some((m) => m.name && m.baseUrl && m.apiKey)
     const singleOk = cfg.useSingleAsDefault && cfg.currentModel && cfg.apiBaseUrl && cfg.apiKey
     const multiOk = idx >= 0 && idx < ms.length && ms[idx].name && ms[idx].baseUrl && ms[idx].apiKey
-    if (!singleOk && !multiOk) {
+    if (!singleOk && !multiOk && !hasValidModel) {
       ElMessage.warning(t("tip_no_default_model"))
       return
     }
@@ -217,6 +224,7 @@ async function handleStart() {
   }
 
   loading.value = true
+  console.log("[SearchPage] Starting analysis...")
   try {
     const rawCfg = JSON.parse(localStorage.getItem("global_config") || "{}")
     const ms = rawCfg.models || []
@@ -226,32 +234,40 @@ async function handleStart() {
       aiModel = ms[idx].name; aiBaseUrl = ms[idx].baseUrl; aiApiKey = ms[idx].apiKey
     } else if (rawCfg.useSingleAsDefault && rawCfg.currentModel && rawCfg.apiBaseUrl) {
       aiModel = rawCfg.currentModel; aiBaseUrl = rawCfg.apiBaseUrl; aiApiKey = rawCfg.apiKey
+    } else {
+      const firstValid = ms.find((m) => m.name && m.baseUrl && m.apiKey)
+      if (firstValid) { aiModel = firstValid.name; aiBaseUrl = firstValid.baseUrl; aiApiKey = firstValid.apiKey }
     }
 
     let resumeText = ""
     let resumeFileName = ""
-    // Only parse resume if a valid File object was uploaded
-    if (uploadedFile.value && uploadedFile.value instanceof File) {
-      resumeFileName = uploadedFile.value.name
-      if (resumeFileName.endsWith(".txt")) {
+    // Process multiple resume files
+    const resumeTexts: string[] = []
+    const resumeFileNames: string[] = []
+    if (uploadedFiles.value.length > 0) {
+      for (const file of uploadedFiles.value) {
         try {
-          resumeText = await uploadedFile.value.text()
+          if (file.name.endsWith(".txt")) {
+            const text = await file.text()
+            resumeTexts.push(text)
+            resumeFileNames.push(file.name)
+          } else {
+            const fd = new FormData()
+            fd.append("file", file)
+            const parseRes = await api.post("/tasks/parse-resume", fd)
+            if (parseRes.data.text) {
+              resumeTexts.push(parseRes.data.text)
+              resumeFileNames.push(file.name)
+            }
+          }
         } catch (e: any) {
-          console.error("[SearchPage] Failed to read .txt:", e.message)
-        }
-      } else {
-        try {
-          const fd = new FormData()
-          fd.append("file", uploadedFile.value)
-          const parseRes = await api.post("/tasks/parse-resume", fd)
-          resumeText = parseRes.data.text || ""
-        } catch (e: any) {
-          ElMessage.warning(isChinese.value ? "简历文件解析失败: " + (e.response?.data?.error || e.message) : "Resume parse failed: " + (e.response?.data?.error || e.message))
+          console.warn("[SearchPage] Failed to parse:", file.name, e.message)
         }
       }
-    } else {
-      // Clear invalid file reference
-      uploadedFile.value = null
+      if (resumeTexts.length > 0) {
+        resumeText = resumeTexts.join("\n\n=== 下一份简历 ===\n\n")
+        resumeFileName = resumeFileNames.join(",")
+      }
     }
 
     const payload: any = {
@@ -259,7 +275,15 @@ async function handleStart() {
       companyName: form.companyName,
       lang: currentLang.value,
       urls: form.urls.filter((u: string) => u.trim()),
-      aiConfig: { model: aiModel, baseUrl: aiBaseUrl, apiKey: aiApiKey },
+      aiConfig: { 
+        model: aiModel, 
+        baseUrl: aiBaseUrl, 
+        apiKey: aiApiKey, 
+        enabledNodes: getEnabledAnalysisNodes().categories,
+        enabledSubNodes: getEnabledAnalysisNodes().subNodes,
+      },
+      resumeTexts: resumeTexts,
+      resumeFileNames: resumeFileNames,
     }
     if (resumeText) { payload.resumeText = resumeText; payload.resumeFileName = resumeFileName }
 

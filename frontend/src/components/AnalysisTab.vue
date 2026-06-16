@@ -1,4 +1,4 @@
-﻿<template>
+<template>
   <div>
     <div v-if="!analyses || analyses.length === 0" style="text-align:center;padding:40px;color:#999">
       该分类{{ t("status_no_data") }}

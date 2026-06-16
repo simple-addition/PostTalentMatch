@@ -107,3 +107,37 @@ _fix_vue_files.py
 _script_part.vue
 _head_part.txt
 _tail_part.txt
+
+# === Temp fix scripts ===
+_fix_*.py
+_fix_*.js
+_fx*.py
+_rb.py
+_check_*.py
+_check_*.js
+_write_*.py
+_write_*.js
+_rebuild_*.py
+_head_part.txt
+_tail_part.txt
+_vue.txt
+_debug_line.txt
+_add_columns.js
+fix_*.ps1
+fix_*.py
+fix_*.js
+fix_enc.py
+
+# === Logs ===
+*.log
+backend_err.log
+backend_out.log
+frontend_err.log
+frontend_out.log
+
+# === Uploads ===
+data/uploads/
+
+# === OS files ===
+Thumbs.db
+.DS_Store

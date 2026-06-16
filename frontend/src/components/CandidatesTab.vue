@@ -1,50 +1,60 @@
-﻿<template>
+<template>
   <div>
     <div v-if="!candidates || candidates.length === 0" style="text-align:center;padding:40px;color:#999">
-      暂未找到匹配候选人
+      {{ t("status_no_data") }}
     </div>
     <div v-else>
-      <el-table :data="candidates" stripe size="small" style="margin-bottom: 16px">
-        <el-table-column prop="rank" label="排名" width="60" />
-        <el-table-column prop="name" label="姓名" />
-        <el-table-column prop="company" label="公司" />
-        <el-table-column prop="position" label="岗位" />
-        <el-table-column label="匹配度" width="110">
-          <template #default="{ row }">
-            <el-progress :percentage="row.confidence" :status="row.confidence >= 80 ? 'success' : row.confidence >= 60 ? '' : 'exception'" :stroke-width="14" />
-          </template>
-        </el-table-column>
-        <el-table-column label="匹配理由" min-width="160">
-          <template #default="{ row }">{{ row.match_reason }}</template>
-        </el-table-column>
-      </el-table>
-
-      <!-- 人物画像 -->
-      <el-collapse v-model="activeProfile" accordion>
-        <el-collapse-item v-for="(c, idx) in candidates" :key="idx" :title="'#' + c.rank + ' ' + c.name + ' - ' + c.company + '（匹配度 ' + c.confidence + '%）'" :name="idx">
-          <el-descriptions :column="2" border size="small">
-            <el-descriptions-item label="姓名">{{ c.name }}</el-descriptions-item>
-            <el-descriptions-item label="匹配度">{{ c.confidence }}%</el-descriptions-item>
-            <el-descriptions-item label="当前公司">{{ c.company }}</el-descriptions-item>
-            <el-descriptions-item label="岗位">{{ c.position }}</el-descriptions-item>
-            <el-descriptions-item label="工作年限">{{ c.experience }}</el-descriptions-item>
-            <el-descriptions-item label="城市">{{ c.city }}</el-descriptions-item>
-            <el-descriptions-item label="技能标签" :span="2">{{ c.skills }}</el-descriptions-item>
-            <el-descriptions-item label="信息来源" :span="2">{{ c.sources }}</el-descriptions-item>
-            <el-descriptions-item label="匹配理由" :span="2">{{ c.match_reason }}</el-descriptions-item>
-          </el-descriptions>
-        </el-collapse-item>
-      </el-collapse>
+      <div style="margin-bottom:12px;font-size:13px;color:#666">
+        {{ isChinese ? '共' + candidates.length + '份简历，显示前' + displayCount + '名' : displayCount + ' of ' + candidates.length + ' resumes' }}
+      </div>
+      <div v-for="(c, i) in displayCandidates" :key="i" style="border:1px solid #e0e0e0;border-radius:8px;margin-bottom:12px;overflow:hidden">
+        <div style="display:flex;align-items:center;padding:12px 16px;background:#f5f7fa;border-bottom:1px solid #e0e0e0">
+          <div style="width:28px;height:28px;border-radius:50%;background:#409EFF;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;margin-right:12px">{{ c.rank }}</div>
+          <div style="flex:1">
+            <div style="font-weight:600;font-size:14px;color:#303133">{{ c.name || c.resumeFileName || '简历 #' + (i+1) }}</div>
+            <div v-if="c.position || c.company" style="font-size:12px;color:#909399;margin-top:2px">
+              {{ [c.position, c.company].filter(Boolean).join(' @ ') }}
+            </div>
+          </div>
+          <div style="text-align:right">
+            <div :style="{fontSize:'22px',fontWeight:700,color:c.score>=80?'#67C23A':c.score>=60?'#E6A23C':'#F56C6C'}">{{ c.score || '-' }}</div>
+            <div style="font-size:11px;color:#999">/100</div>
+          </div>
+        </div>
+        <div style="padding:12px 16px;font-size:13px;color:#555;line-height:1.6;white-space:pre-wrap">
+          <div v-if="c.conclusion" style="margin-bottom:8px">
+            <strong>{{ isChinese ? '匹配评价：' : 'Match Assessment: ' }}</strong>{{ c.conclusion }}
+          </div>
+          <div v-if="c.strength" style="margin-bottom:4px;color:#67C23A">
+            <strong>{{ isChinese ? '优势：' : 'Strengths: ' }}</strong>{{ c.strength }}
+          </div>
+          <div v-if="c.weakness" style="color:#F56C6C">
+            <strong>{{ isChinese ? '不足：' : 'Weaknesses: ' }}</strong>{{ c.weakness }}
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref } from "vue"
+import { computed } from "vue"
+import { useLang } from "../lang"
 
-defineProps<{
+const { t, isChinese } = useLang()
+
+const props = defineProps<{
   candidates: any[]
+  topN?: number
 }>()
 
-const activeProfile = ref(0)
+const displayCount = computed(() => {
+  const n = props.topN ?? 5
+  return n === 0 ? props.candidates.length : Math.min(n, props.candidates.length)
+})
+
+const displayCandidates = computed(() => {
+  const sorted = [...props.candidates].sort((a, b) => (b.score || 0) - (a.score || 0))
+  return sorted.slice(0, displayCount.value)
+})
 </script>

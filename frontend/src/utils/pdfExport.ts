@@ -10,6 +10,58 @@ export interface ExportTask {
   analyses: any[]; candidates: any[]; urls: string[]
 }
 
+// 提取关键词（与 InterviewTab.vue 保持一致）
+function extractKeywords(text: string): string[] {
+  const keywords = new Set<string>()
+  const patterns = [
+    /[、](\w{2,6})(?=[、，,\n])/g,
+    /(\w{2,6})经验/g,
+    /(\w{2,6})能力/g,
+    /(\w{2,6})管理/g,
+    /(\w{2,6})技能/g,
+  ]
+  for (const p of patterns) {
+    let m: RegExpExecArray | null
+    while ((m = p.exec(text)) !== null) {
+      if (m[1] && m[1].length >= 2) keywords.add(m[1])
+    }
+  }
+  return [...keywords].slice(0, 8)
+}
+
+// 生成候选人面试题（纯函数，供 PDF 使用）
+function generatePdfQuestions(cand: any, jobQuery: string): { question: string; purpose: string }[] {
+  const jd = jobQuery || ""
+  const score = cand.score || 50
+  const weakness = cand.weakness || ""
+  const strength = cand.strength || ""
+  const jdKeywords = extractKeywords(jd)
+  const weaknessPoints = weakness.split(/[,;，；\n]/).filter((s: string) => s.trim())
+  const questions: { question: string; purpose: string }[] = []
+
+  if (jdKeywords.length > 0) {
+    const topSkills = jdKeywords.slice(0, 3).join("、")
+    questions.push({ question: `请详细描述您在${topSkills}方面的具体项目经验和管理方法。`, purpose: `考察候选人是否具备岗位所需的${topSkills}等核心能力。` })
+  }
+  if (weaknessPoints.length > 0) {
+    const firstWeakness = weaknessPoints[0].trim().substring(0, 50)
+    questions.push({ question: `从您的简历来看，在${firstWeakness}方面我们想了解更多。请举例说明您如何应对这方面的挑战？`, purpose: `针对候选人的能力短板${firstWeakness}进行深入考察，评估其自我认知和改进能力。` })
+  }
+  if (jd.match(/管理|团队|领导|协调|项目经理|带领/i)) {
+    questions.push({ question: '请分享一个您成功带领团队完成复杂项目的案例，包括项目规模、遇到的困难以及您的解决思路。', purpose: '评估候选人的项目管理能力、团队领导力和问题解决能力。' })
+  } else {
+    questions.push({ question: '请分享一个您在工作中最具挑战性的经历，以及您是如何克服的。', purpose: '评估候选人的抗压能力、问题解决能力和学习能力。' })
+  }
+  if (strength) {
+    const strPoints = strength.split(/[,;，；\n]/).filter((s: string) => s.trim())
+    if (strPoints.length > 0) {
+      questions.push({ question: `您的优势是${strPoints[0].substring(0, 30)}，能否举一个具体案例说明这项优势如何帮助您取得工作成果？`, purpose: `验证候选人自述的优势${strPoints[0].substring(0, 20)}是否属实，考察其总结和表达能力。` })
+    }
+  }
+  while (questions.length < 4) { questions.push({ question: '请谈谈您未来3-5年的职业规划，以及这个岗位如何与您的规划契合？', purpose: '评估候选人的职业稳定性和岗位匹配度。' }) }
+  return questions.slice(0, 6)
+}
+
 export async function exportFullReport(task: ExportTask, onProgress?: (pct: number) => void) {
   onProgress?.(5)
   try {
@@ -102,6 +154,30 @@ export async function exportFullReport(task: ExportTask, onProgress?: (pct: numb
     onProgress?.(75)
 
     // Sources
+    html += `
+    <h2>候选人个性化面试问题</h2>
+    <div style="margin-bottom:12px;font-size:13px;color:#666;padding:8px 12px;background:#f5f7fa;border-radius:6px">
+      以下面试问题基于每位候选人的简历与岗位要求个性化生成，建议在面试环节针对性提问。
+    </div>
+    ` +
+    (function() {
+      const cands = (task.candidates || []).filter((c) => c.score !== undefined).sort((a, b) => (b.score || 0) - (a.score || 0)).slice(0, 10)
+      if (cands.length === 0) return '<div style="padding:12px;color:#999">暂无候选人数据</div>'
+      return cands.map((cand, ci) => {
+        const questions = generatePdfQuestions(cand, task.query || "")
+        const qc = cand.score >= 80 ? "#52c41a" : cand.score >= 60 ? "#faad14" : "#ff4d4f"
+        let h = '<div class="node-card" style="border-left:4px solid #409EFF;margin-bottom:14px"><div class="node-title" style="display:flex;align-items:center;gap:8px"><span>' + (cand.name || cand.resumeFileName || "候选人 " + (ci+1)) + '</span><span style="font-size:12px;color:' + qc + ';font-weight:600">匹配度: ' + (cand.score || "-") + '%</span></div>'
+        for (let qi = 0; qi < questions.length; qi++) {
+          h += '<div style="margin-top:8px;padding:8px 12px;background:#f8f9fa;border-radius:6px;border-left:3px solid #409EFF"><div style="font-weight:600;font-size:13px;color:#409EFF">问题 ' + (qi+1) + ': ' + questions[qi].question + '</div><div style="font-size:12px;color:#666;margin-top:4px;padding:4px 8px;background:#eef5ff;border-radius:4px"><span style="font-weight:600">考察目的:</span> ' + questions[qi].purpose + '</div></div>'
+        }
+        if (cand.weakness) {
+          h += '<div style="margin-top:6px;font-size:11px;color:#E6A23C;padding:4px 8px;background:#fffbe6;border-radius:4px">不足: ' + cand.weakness + '</div>'
+        }
+        h += '</div>'
+        return h
+      }).join("")
+    })()
+
     html += `<h2>参考资料来源</h2><ol class="source-list">`
     const allUrls = task.urls || []
     const allCites = new Set<string>()
@@ -153,11 +229,11 @@ export async function exportFullReport(task: ExportTask, onProgress?: (pct: numb
 
       onProgress?.(95)
 
-      // Save
+      // 保存 - 优先使用 showSaveFilePicker 让用户选择保存位置
       const fileName = "分析报告_" + new Date().toISOString().slice(0, 10) + ".pdf"
-      try {
-        // @ts-ignore
-        if (window.showSaveFilePicker) {
+      // @ts-ignore
+      if (window.showSaveFilePicker) {
+        try {
           const handle = await window.showSaveFilePicker({
             suggestedName: fileName,
             startIn: "desktop",
@@ -165,13 +241,17 @@ export async function exportFullReport(task: ExportTask, onProgress?: (pct: numb
           const writable = await handle.createWritable()
           await writable.write(pdf.output("blob"))
           await writable.close()
-        } else {
+        } catch (e: any) {
+          if (e.name === "AbortError") {
+            ElMessage.info("已取消导出")
+            onProgress?.(100)
+            return false
+          }
+          console.warn("showSaveFilePicker failed, fallback to download:", e.message)
           pdf.save(fileName)
         }
-      } catch (e: any) {
-        if (e.name !== "AbortError" && e.name !== "SecurityError") {
-          console.warn("Desktop save failed, using fallback:", e.message)
-        }
+      } else {
+        // 浏览器不支持 showSaveFilePicker，直接下载到默认目录
         pdf.save(fileName)
       }
 

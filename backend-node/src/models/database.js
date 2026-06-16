@@ -1,4 +1,4 @@
-﻿const Database = require('better-sqlite3');
+const Database = require('better-sqlite3');
 const path = require('path');
 const fs = require('fs');
 
@@ -72,6 +72,12 @@ if (!ncols.includes("citations")) {
   console.log("[DB] Added column: analysis_nodes.citations");
 }
 const pcols2 = db.prepare("PRAGMA table_info(analysis_nodes)").all().map(c => c.name);
+
+const pcols_cn = db.prepare("PRAGMA table_info(tasks)").all().map(c => c.name);
+if (!pcols_cn.includes("company_name")) {
+  db.exec("ALTER TABLE tasks ADD COLUMN company_name TEXT DEFAULT ''");
+  console.log("[DB] Added column: tasks.company_name");
+}
 if (!pcols2.includes("parent_id")) {
   db.exec("ALTER TABLE analysis_nodes ADD COLUMN parent_id TEXT");
   console.log("[DB] Added column: analysis_nodes.parent_id");
@@ -87,5 +93,18 @@ if (!existing) {
     'default_urls',
     JSON.stringify([{ url: 'https://www.linkedin.com', type: 'linkedin', enabled: true }])
   );
+
+// Migration: add columns for v2 features (multi-resume, candidates)
+try { db.exec(`
+  -- Add missing columns for multi-resume and candidates
+  ALTER TABLE tasks ADD COLUMN resume_texts TEXT DEFAULT '[]';
+  ALTER TABLE tasks ADD COLUMN resume_file_names TEXT DEFAULT '[]';
+  ALTER TABLE tasks ADD COLUMN candidates TEXT DEFAULT '[]';
+  ALTER TABLE tasks ADD COLUMN ai_config TEXT DEFAULT '{}';
+  ALTER TABLE tasks ADD COLUMN lang TEXT DEFAULT 'zh-CN';
+  ALTER TABLE tasks ADD COLUMN status_msg TEXT;
+  ALTER TABLE tasks ADD COLUMN match_verdict TEXT;
+  ALTER TABLE tasks ADD COLUMN logs TEXT DEFAULT '[]';
+`); } catch(e) { /* columns may already exist */ console.log("[DB] Migration notes:", e.message); }
 }
 module.exports = db;

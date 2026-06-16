@@ -19,6 +19,7 @@ import type { FishboneNode } from "../types"
 
 const props = defineProps<{
   nodes: FishboneNode[]
+  candidates?: any[]
   highlightNodeId?: string
   visible?: boolean
 }>()
@@ -51,6 +52,7 @@ const COLORS = {
   completed: 0x7DB87D,       // 绿 - 完成
   linePrimary: 0x5A6A7A,    // 主骨→一级连线
   lineSecondary: 0x7A8A9A,  // 一级→二级连线
+  candidate: [0x4361ee, 0xf72585, 0x7209b7, 0x4cc9f0, 0xe36414, 0x06d6a0],
 }
 
 const BRANCH_ORDER = ["目标企业深度研判", "岗位底层拆解", "企业人员&求职者画像", "简历全维度诊断", "面试全流程配套"]
@@ -58,15 +60,20 @@ const BRANCH_ORDER = ["目标企业深度研判", "岗位底层拆解", "企业�
 function getNodeColor(node: FishboneNode, isPrimary: boolean, idx: number): number {
   if (node.id === "target" || node.id === "root") return COLORS.root
   if (isPrimary) return COLORS.primary[idx % COLORS.primary.length]
+  if (node.id && node.id.startsWith("cand-")) {
+    const ci = parseInt(node.id.replace("cand-", ""))
+    return COLORS.candidate[ci % COLORS.candidate.length]
+  }
   if (node.status === "completed") return COLORS.completed
   if (node.status === "running") return COLORS.running
   return COLORS.secondary
 }
 
 function getRadius(node: FishboneNode, isPrimary: boolean): number {
-  if (node.id === "target" || node.id === "root") return 5   // 原约8 → 60% ≈ 5
-  if (isPrimary) return 3.5                                   // 原约6 → 60% ≈ 3.5
-  return 2.5                                                   // 原约4 → 60% ≈ 2.5
+  if (node.id === "target" || node.id === "root") return 5
+  if (isPrimary) return 3.5
+  if (node.id && node.id.startsWith("cand-")) return 3
+  return 2.5
 }
 
 function buildGraphData() {
@@ -99,6 +106,36 @@ function buildGraphData() {
       graphLinks.push({ source: centerId, target: item.id, type: "secondary" })
     }
     primIdx++
+  }
+
+  // Add candidate nodes
+  if (props.candidates && props.candidates.length > 0) {
+    const candBranch = "企业人员&求职者画像"
+    const centerId = "prim-candidates"
+    // Check if this branch node already exists
+    const exists = graphNodes.some(n => n.id === centerId)
+    if (!exists) {
+      graphNodes.push({ id: centerId, node: { id: centerId, title: "候选人分析", branch: candBranch, summary: "", category: "candidate" }, isPrimary: true })
+      graphLinks.push({ source: "root", target: centerId, type: "primary" })
+    }
+    for (let ci = 0; ci < props.candidates.length; ci++) {
+      const c = props.candidates[ci]
+      const name = c.name || c.resumeFileName || ("候选人" + (ci + 1))
+      const candId = "cand-" + ci
+      graphNodes.push({ 
+        id: candId, 
+        node: { 
+          id: candId, 
+          title: name + " (" + (c.score || "-") + "分)", 
+          branch: candBranch, 
+          summary: "结论: " + (c.conclusion || "") + "\n优势: " + (c.strength || "") + "\n不足: " + (c.weakness || ""), 
+          category: "candidate",
+          score: c.score,
+        }, 
+        isPrimary: false 
+      })
+      graphLinks.push({ source: centerId, target: candId, type: "secondary" })
+    }
   }
 
   return { graphNodes, graphLinks }

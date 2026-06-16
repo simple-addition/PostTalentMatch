@@ -31,9 +31,7 @@
     <el-card shadow="never" style="margin-bottom:16px;border-radius:8px;">
       <template #header><span style="font-weight:600;font-size:15px">🔍 {{ t("config_search_header") }}</span></template>
       <el-form label-position="top">
-        <el-form-item :label="isChinese ? '搜索引擎地址' : 'Search Engine URL'">
-          <el-input v-model="cfg.searchApiUrl" placeholder="https://www.baidu.com/" size="small" />
-        </el-form-item>
+        
         <el-form-item :label="isChinese ? 'Search API Config' : 'Search API Config'">
           <el-row :gutter="12" style="width:100%">
             <el-col :span="14"><el-input v-model="cfg.searchApiUrl" placeholder="API URL" size="small" /></el-col>
@@ -48,7 +46,104 @@
       <template #header><span style="font-weight:600;font-size:15px">🌐 {{ t("config_url_header") }}</span></template>
       <p style="color:#909399;font-size:13px">{{ isChinese ? '点击保存按钮保持配置生效' : 'Click Save to persist config' }}</p>
     </el-card>
+
+    <!-- AI Analysis Items with Sub-nodes -->
     <el-card shadow="never" style="margin-bottom:16px;border-radius:8px;">
+      <template #header><span style="font-weight:600;font-size:15px">📊 {{ isChinese ? '分析项目配置' : 'Analysis Items' }}</span></template>
+      <el-form label-position="top">
+        <el-form-item :label="isChinese ? '勾选需要执行的AI分析项目（含二级子项），未勾选的将跳过' : 'Select items & sub-items to analyze'">
+          <el-collapse v-model="activeAnalysisCategory" accordion style="width:100%">
+            <el-collapse-item :title="'1️⃣ 企业分析 (company)'" name="company">
+              <div style="margin-bottom:8px;display:flex;align-items:center;gap:12px">
+                <el-switch v-model="cfg.categoryNodes['company'].enabled" size="small" />
+                <span style="font-size:14px;font-weight:600">1️⃣ 企业分析 开关</span>
+              </div>
+              <el-table :data="cfg.categoryNodes['company'].subNodes" size="small" style="width:100%">
+                <el-table-column label="On/Off" width="70">
+                  <template #default="{row}">
+                    <el-switch v-model="row.enabled" size="small" />
+                  </template>
+                </el-table-column>
+                <el-table-column prop="label" label="分析项目" min-width="200" />
+                <el-table-column prop="id" label="ID" width="60" />
+              </el-table>
+            </el-collapse-item>
+            <el-collapse-item :title="'2️⃣ 岗位分析 (position)'" name="position">
+              <div style="margin-bottom:8px;display:flex;align-items:center;gap:12px">
+                <el-switch v-model="cfg.categoryNodes['position'].enabled" size="small" />
+                <span style="font-size:14px;font-weight:600">1️⃣ 企业分析 开关</span>
+              </div>
+              <el-table :data="cfg.categoryNodes['position'].subNodes" size="small" style="width:100%">
+                <el-table-column label="On/Off" width="70">
+                  <template #default="{row}">
+                    <el-switch v-model="row.enabled" size="small" />
+                  </template>
+                </el-table-column>
+                <el-table-column prop="label" label="分析项目" min-width="200" />
+                <el-table-column prop="id" label="ID" width="60" />
+              </el-table>
+            </el-collapse-item>
+            <el-collapse-item :title="'3️⃣ 简历分析 (resume)'" name="resume">
+              <div style="margin-bottom:8px;display:flex;align-items:center;gap:12px">
+                <el-switch v-model="cfg.categoryNodes['resume'].enabled" size="small" />
+                <span style="font-size:14px;font-weight:600">1️⃣ 企业分析 开关</span>
+              </div>
+              <el-table :data="cfg.categoryNodes['resume'].subNodes" size="small" style="width:100%">
+                <el-table-column label="On/Off" width="70">
+                  <template #default="{row}">
+                    <el-switch v-model="row.enabled" size="small" />
+                  </template>
+                </el-table-column>
+                <el-table-column prop="label" label="分析项目" min-width="200" />
+                <el-table-column prop="id" label="ID" width="60" />
+              </el-table>
+            </el-collapse-item>
+            <el-collapse-item :title="'4️⃣ 企业人员&求职者画像 (profile)'" name="profile">
+              <div style="margin-bottom:8px;display:flex;align-items:center;gap:12px">
+                <el-switch v-model="cfg.categoryNodes['profile'].enabled" size="small" />
+                <span style="font-size:14px;font-weight:600">1️⃣ 企业分析 开关</span>
+              </div>
+              <el-table :data="cfg.categoryNodes['profile'].subNodes" size="small" style="width:100%">
+                <el-table-column label="On/Off" width="70">
+                  <template #default="{row}">
+                    <el-switch v-model="row.enabled" size="small" />
+                  </template>
+                </el-table-column>
+                <el-table-column prop="label" label="分析项目" min-width="200" />
+                <el-table-column prop="id" label="ID" width="60" />
+              </el-table>
+            </el-collapse-item>
+            <el-collapse-item :title="'5️⃣ 面试筹备 (interview)'" name="interview">
+              <div style="margin-bottom:8px;display:flex;align-items:center;gap:12px">
+                <el-switch v-model="cfg.categoryNodes['interview'].enabled" size="small" />
+                <span style="font-size:14px;font-weight:600">1️⃣ 企业分析 开关</span>
+              </div>
+              <el-table :data="cfg.categoryNodes['interview'].subNodes" size="small" style="width:100%">
+                <el-table-column label="On/Off" width="70">
+                  <template #default="{row}">
+                    <el-switch v-model="row.enabled" size="small" />
+                  </template>
+                </el-table-column>
+                <el-table-column prop="label" label="分析项目" min-width="200" />
+                <el-table-column prop="id" label="ID" width="60" />
+              </el-table>
+            </el-collapse-item>
+          </el-collapse>
+        </el-form-item>
+      </el-form>
+    </el-card>
+
+    <!-- Custom Analysis Prompt -->
+    <el-card shadow="never" style="margin-bottom:16px;border-radius:8px;">
+      <template #header><span style="font-weight:600;font-size:15px">📝 {{ isChinese ? '分析提示词' : 'Analysis Prompt' }}</span></template>
+      <el-form label-position="top">
+        <el-form-item :label="isChinese ? '每次 AI 调用时附加的系统提示词，用于指导分析方向' : 'System prompt appended to every AI call to guide analysis direction'">
+          <el-input v-model="cfg.customPrompt" type="textarea" :rows="4" :placeholder="isChinese ? '例如：聚焦分析该企业的技术实力和市场竞争力...' : 'e.g. Focus on analyzing the technical strength and market competitiveness...'" />
+        </el-form-item>
+      </el-form>
+    </el-card>
+
+<el-card shadow="never" style="margin-bottom:16px;border-radius:8px;">
       <template #header><span style="font-weight:600;font-size:15px">👁 {{ isChinese ? '功能显示设置' : 'Feature Visibility' }}</span></template>
       <el-form label-position="top">
         <el-form-item>
@@ -83,6 +178,23 @@ function getDefaults() {
     defaultSearchEngine: "bing",
     showResumeUpload: true,
     showUrlCollection: true,
+    topN: 5,
+    activeAnalysisCategory: "company",
+    categoryNodes: {
+      "company": {"enabled":true,"subNodes":[{"id":"B1","label":"招聘企业主营业务、商业模式、市场布局分析","enabled":true},{"id":"B2","label":"企业行业市场地位、梯队、竞争格局定位","enabled":true},{"id":"B3","label":"短期行业供需、薪资、就职前景现状","enabled":true},{"id":"B4","label":"长期发展天花板、晋升路线、行业趋势预判","enabled":true}]},
+      "position": {"enabled":true,"subNodes":[{"id":"A1","label":"岗位硬性门槛、任职基础要求逐条拆解","enabled":true},{"id":"A2","label":"隐性用人需求、软实力考核点深度解读","enabled":true},{"id":"A3","label":"内部组织架构、上下游协作岗位梳理","enabled":true},{"id":"A4","label":"汇报层级、直属上级、平级协作、下属编制","enabled":true}]},
+      "resume": {"enabled":true,"subNodes":[{"id":"D1","label":"上传/抓取简历逐项内容拆解分析","enabled":true},{"id":"D2","label":"简历能力短板、匹配差距、不足剖析","enabled":true},{"id":"D3","label":"历史工作路线、职业跃迁轨迹复盘","enabled":true},{"id":"D4","label":"历任公司发展历史、经营现状评估","enabled":true},{"id":"D5","label":"百分制综合评分 + 分项得分、扣分明细","enabled":true}]},
+      "profile": {"enabled":true,"subNodes":[{"id":"C1","label":"同公司在职人员履历背景画像分析","enabled":true},{"id":"C2","label":"匹配本岗位满分求职者模拟画像","enabled":true}]},
+      "interview": {"enabled":true,"subNodes":[{"id":"E1","label":"高频模拟面试题库批量生成","enabled":true},{"id":"E2","label":"每道题核心考察考点、打分逻辑","enabled":true},{"id":"E3","label":"每道题配套标准高分参考回答话术","enabled":true}]},
+    },
+    analysisNodes: [
+      { id: "company", label: "企业分析", enabled: true },
+      { id: "position", label: "岗位分析", enabled: true },
+      { id: "resume", label: "简历分析", enabled: true },
+      { id: "profile", label: "企业人员&求职者画像", enabled: true },
+      { id: "interview", label: "面试筹备", enabled: true },
+    ],
+    customPrompt: "",
     urlGroups: { company: [], job: [], social: [], extras: {} },
   }
 }
@@ -100,6 +212,9 @@ const hasDefaultModel = computed(() => cfg.defaultModelIdx >= 0 && cfg.defaultMo
 
 // Auto-save visibility toggles immediately when changed
 watch(() => cfg.showResumeUpload, () => { try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...cfg })); } catch(e) {} })
+watch(() => cfg.analysisNodes, () => { 
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...cfg })); } catch(e) {} 
+}, { deep: true })
 watch(() => cfg.showUrlCollection, () => { try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...cfg })); } catch(e) {} })
 
 onMounted(() => {
@@ -117,6 +232,10 @@ onMounted(() => {
 
 function saveConfig() {
   try {
+    if (cfg.defaultModelIdx < 0 && cfg.models.length > 0) {
+      const firstValidIdx = cfg.models.findIndex((m) => m.name && m.baseUrl && m.apiKey)
+      if (firstValidIdx >= 0) cfg.defaultModelIdx = firstValidIdx
+    }
     localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...cfg }))
     ElMessage.success(isChinese.value ? "配置已保存" : "Config saved")
   } catch (e: any) {

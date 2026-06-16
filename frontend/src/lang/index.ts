@@ -1,4 +1,4 @@
-﻿import { ref, computed, watch } from "vue"
+import { ref, computed, watch } from "vue"
 import zh from "./zh"
 import en from "./en"
 
@@ -6,13 +6,11 @@ const LANG_MAP: Record<string, any> = {
   "zh-CN": zh,
   "en": en,
 }
-
+const currentLang = ref(localStorage.getItem("preferred-lang") || "zh-CN")
 const AI_LANG_MAP: Record<string, string> = {
   "zh-CN": "中文简体",
   "en": "English",
 }
-
-const currentLang = ref(localStorage.getItem("preferred-lang") || "zh-CN")
 
 watch(currentLang, (val) => {
   localStorage.setItem("preferred-lang", val)

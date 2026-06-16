@@ -1,6 +1,6 @@
 <template>
   <div style="display:flex;flex-direction:column;height:100%">
-    <!-- 进度条 -->
+    <!-- 进度条-->
     <div style="padding:12px 16px 0">
       <el-progress :percentage="pct" :stroke-width="14" :color="progressColor" :format="progressFormat" />
       <div v-if="taskStatus?.status_msg" style="font-size:12px;color:#909399;margin-top:4px;text-align:center">{{ taskStatus.status_msg }}</div>
@@ -18,9 +18,9 @@
       </el-radio-group>
     </div>
 
-    <!-- 雷达图 (默认) -->
+    <!-- 雷达图(默认) -->
     <div v-show="viewMode === 'radar'" style="flex:1;min-height:0">
-      <RadarChart ref="radarRef" :nodes="analysisNodes" @nodeClick="onNodeClick" />
+      <RadarChart ref="radarRef" :nodes="analysisNodes" :candidates="candidateList" @nodeClick="onNodeClick" />
     </div>
     <!-- 思维导图 -->
     <div v-show="viewMode === 'fishbone'" style="flex:1;min-height:0">
@@ -29,7 +29,7 @@
 
     <!-- 3D拓扑 -->
     <div v-show="viewMode === '3d'" style="flex:1;min-height:0">
-      <Network3D ref="network3dRef" :nodes="topologyNodes" :highlightNodeId="highlightId" :visible="viewMode === '3d'" @nodeClick="onTopologyClick" />
+      <Network3D ref="network3dRef" :nodes="topologyNodes" :candidates="candidateList" :highlightNodeId="highlightId" :visible="viewMode === '3d'" @nodeClick="onTopologyClick" />
     </div>
 
     <!-- 节点详情弹窗 -->
@@ -37,7 +37,7 @@
       <template v-if="selectedNode">
         <div style="padding:0 8px">
           <div style="font-size:12px;color:#999;margin-bottom:8px">
-            分类: {{ selectedNode.category }} | 分支: {{ selectedNode.branch }} | 状态: {{ statusText(selectedNode.status) }}
+            分类: {{ selectedNode.category }} | 分支: {{ selectedNode.branch }} | 状态 {{ statusText(selectedNode.status) }}
           </div>
           <el-divider />
           <div v-if="selectedNode.summary" class="analysis-detail">
@@ -93,7 +93,7 @@ const drawerVisible = ref(false)
 const selectedNode = ref<any>(null)
 const selectedTitle = ref("")
 
-// 分支配色（匹配 nodeConfig.js）
+// 分支配色（匹配nodeConfig.js）
 const BRANCH_COLORS: Record<string, string> = {
   "目标企业深度研判": "#E6A23C",
   "岗位底层拆解": "#409EFF",
@@ -131,7 +131,7 @@ function progressFormat() {
 const showLogs = computed(() => (props.logs || []).slice(-3))
 
 // 鱼骨图节点
-// 分支编号映射（用户要求：企业分析=1, 岗位分析=2, 简历分析=3, 面试筹备=4, 候选人=5）
+// 分支编号映射（用户要求：企业分析=1, 岗位分析=2, 简历分析=3, 面试筹备=4, 候选人=5
 const BRANCH_NUMBER_MAP: Record<string, { num: number; label: string }> = {
   '目标企业深度研判': { num: 1, label: '企业分析' },
   '岗位底层拆解': { num: 2, label: '岗位分析' },
@@ -140,7 +140,7 @@ const BRANCH_NUMBER_MAP: Record<string, { num: number; label: string }> = {
   '企业人员&求职者画像': { num: 5, label: '候选人' },
 }
 
-// 节点在分支内的序号（基于 node_id，如 B1→1, A2→2）
+// 节点在分支内的序号（基于 node_id，如 B1, A2
 const NODE_INDEX_IN_BRANCH: Record<string, number> = {
   B1:1, B2:2, B3:3, B4:4,
   A1:1, A2:2, A3:3, A4:4,
@@ -154,7 +154,7 @@ function computeNodeNumber(nodeId: string, branch: string): string {
   const branchInfo = BRANCH_NUMBER_MAP[branch]
   if (!branchInfo) return nodeId || ''
 
-  // 子主题 node_id 格式：A1-2, B3-1 等
+  // 子主题node_id 格式：A1-2, B3-1
   if (nodeId && nodeId.includes('-')) {
     const parts = nodeId.split('-')
     const parentNum = NODE_INDEX_IN_BRANCH[parts[0]] || 0
@@ -165,6 +165,8 @@ function computeNodeNumber(nodeId: string, branch: string): string {
   const idx = NODE_INDEX_IN_BRANCH[nodeId] || 0
   return branchInfo.num + '.' + idx
 }
+
+const candidateList = computed(() => props.taskStatus?.candidates || [])
 
 const analysisNodes = computed(() => {
   const analyses = props.taskStatus?.analyses || []
@@ -182,7 +184,7 @@ const analysisNodes = computed(() => {
       category: a.category,
       citations: a.citations || [],
       nodeNumber: nodeNumber,
-      // 格式化显示标题：如 "1.1 招聘企业主营业务..."
+      // 格式化显示标题：如"1.1 招聘企业主营业务..."
       displayTitle: nodeNumber + ' ' + a.title,
     }
   })
@@ -193,7 +195,7 @@ const topologyNodes = computed(() => {
   const nodes: FishboneNode[] = []
   const analyses = props.taskStatus?.analyses || []
 
-  // 根节点 - 使用岗位名称
+  // 根节点- 使用岗位名称
   const query = props.taskStatus?.query || "目标岗位"
   nodes.push({ id: "root", title: query.substring(0, 20), branch: "root", summary: "核心目标岗位", category: "topo-center" })
 

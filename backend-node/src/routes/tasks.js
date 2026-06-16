@@ -1,4 +1,4 @@
-﻿const { ANALYSIS_NODES } = require('../models/nodeConfig');
+const { ANALYSIS_NODES } = require('../models/nodeConfig');
 const { v4: uuidv4 } = require('uuid');
 const db = require('../models/database');
 const multer = require('multer');
@@ -14,7 +14,7 @@ const upload = multer({ dest: uploadDir, limits: { fileSize: 10 * 1024 * 1024 } 
 
 // POST /api/tasks - 创建新分析任务
 router.post('/', (req, res) => {
-  const { query, tempUrls, aiConfig, resumeText, resumeFileName, lang } = req.body;
+  const { query, tempUrls, aiConfig, resumeText, resumeFileName, lang, resumeTexts, resumeFileNames, companyName, urls: bodyUrls } = req.body;
   if (!query || !query.trim()) return res.status(400).json({ error: '招聘简章不能为空' });
 
   const taskId = uuidv4();
@@ -26,8 +26,8 @@ router.post('/', (req, res) => {
   // 如果前端传递了简历文本，直接存入数据库
   const rText = resumeText || ""
   const rFile = resumeFileName || ""
-  db.prepare(`INSERT INTO tasks (id, query, urls, temp_urls, status, progress, ai_config, resume_text, resume_file, lang)
-    VALUES (?, ?, ?, ?, 'pending', 0, ?, ?, ?, ?)`).run(taskId, query, JSON.stringify(defaultUrls), JSON.stringify(tempUrls || []), aiConfigJson, rText, rFile, lang);
+  db.prepare(`INSERT INTO tasks (id, query, company_name, urls, temp_urls, status, progress, ai_config, resume_text, resume_file, resume_texts, resume_file_names, lang)
+    VALUES (?, ?, ?, ?, ?, 'pending', 0, ?, ?, ?, ?, ?, ?)`).run(taskId, query, companyName || '', JSON.stringify(defaultUrls), JSON.stringify(tempUrls || bodyUrls || []), aiConfigJson, rText, rFile, JSON.stringify(resumeTexts || []), JSON.stringify(resumeFileNames || []), lang);
 
   const insertNode = db.prepare(`INSERT INTO analysis_nodes (id, task_id, node_id, title, category, branch, status)
     VALUES (?, ?, ?, ?, ?, ?, 'pending')`);
@@ -50,7 +50,109 @@ router.get('/', (req, res) => {
   res.json(tasks);
 });
 
-// GET /api/tasks/:id - 任务详情 + 所有分析节点
+// POST /api/tasks/test-ai - 测试AI模型连接（作为代理，避免前端跨域）
+router.post('/test-ai', async (req, res) => {
+  const { baseUrl, apiKey, model } = req.body;
+  if (!baseUrl || !apiKey || !model) {
+    return res.status(400).json({ error: '请填写完整参数（baseUrl, apiKey, model）' });
+  }
+  try {
+    const url = (baseUrl.replace(/\/+$/, '')) + '/chat/completions';
+    console.log('[TestAI] Testing:', url, 'model:', model);
+    const aiRes = await axios.post(url, {
+      model: model,
+      messages: [{ role: 'user', content: '请返回一句"接口连通成功"的确认消息。无需其他内容。' }],
+      temperature: 0.1, max_tokens: 100,
+    }, {
+      headers: {
+        'Authorization': 'Bearer ' + apiKey,
+        'Content-Type': 'application/json',
+      },
+      timeout: 15000,
+    });
+    const content = aiRes.data?.choices?.[0]?.message?.content || '';
+    const status = content.includes('接口连通成功') ? 'ok' : 'response_received';
+    res.json({
+      status,
+      content: content.substring(0, 500),
+      model: aiRes.data?.model || model,
+      detail: '连通成功，返回内容包含' + content.length + '字符',
+    });
+  } catch (e) {
+    const errInfo = {
+      error: '连接失败',
+      detail: e.message || '未知错误',
+      status: e.response?.status || 0,
+      statusText: e.response?.statusText || '',
+    };
+    if (e.response?.status === 401) errInfo.detail = 'API Key 无效或未授权（401）';
+    else if (e.response?.status === 402) errInfo.detail = 'API 账户余额不足（402），请检查账户充值状态';
+    else if (e.response?.status === 404) errInfo.detail = '接口地址不存在（404），请检查 base_url 路径是否正确';
+    else if (e.response?.status === 402) errInfo.detail = 'API 账户余额不足（402），请检查账户充值状态';
+    else if (e.response?.status === 422) errInfo.detail = '请求参数格式错误（422），检查 model 名称是否正确';
+    else if (e.code === 'ECONNREFUSED') errInfo.detail = '连接被拒绝，检查 API Base URL 是否正确';
+    else if (e.code === 'ECONNABORTED' || e.message?.includes('timeout')) errInfo.detail = '请求超时(15s)，检查 API Base URL 是否可访问';
+    console.error('[TestAI] Error:', errInfo);
+    res.status(500).json(errInfo);
+  }
+});
+
+
+// POST /api/tasks/test-search - 测试搜索引擎可用性
+router.get('/test-search', async (req, res) => {
+  try {
+    const searchService = require('../services/searchService');
+    
+    
+    
+
+    const results = await searchService.searchWithRetry('test', 'searchBingCn');
+    res.json({ ok: results && results.length > 0, msg: results ? 'Bing 返回 ' + results.length + ' 条结果' : '无结果' });
+  } catch (e) {
+    res.json({ ok: false, msg: e.message || '搜索引擎不可达' });
+  }
+});
+
+
+// POST /api/tasks/test-search-api - 测试用户配置的搜索引擎 API
+router.post('/test-search-api', async (req, res) => {
+  const { apiUrl, apiKey } = req.body;
+  if (!apiUrl || !apiKey) {
+    return res.status(400).json({ ok: false, error: '请填写 API 地址和密钥' });
+  }
+  try {
+    // 测试请求：发一个简单搜索查询
+    const testUrl = apiUrl.includes('?') ? apiUrl + '&q=test' : apiUrl + '?q=test';
+    const response = await axios.get(testUrl, {
+      headers: {
+        'Authorization': 'Bearer ' + apiKey,
+        'Ocp-Apim-Subscription-Key': apiKey,
+        'User-Agent': 'Mozilla/5.0',
+      },
+      timeout: 10000,
+      validateStatus: () => true,
+    });
+    if (response.status >= 200 && response.status < 500) {
+      const data = response.data || {};
+      const results = data.items || data.results || data.webPages?.value || data.organic_results || [];
+      res.json({
+        ok: true,
+        msg: '状态码: ' + response.status + ', 返回 ' + (Array.isArray(results) ? results.length : 'JSON') + ' 条结果',
+        detail: JSON.stringify(data).substring(0, 300),
+      });
+    } else {
+      res.json({ ok: false, detail: 'HTTP ' + response.status + ': ' + JSON.stringify(response.data).substring(0, 200) });
+    }
+  } catch (e) {
+    const msg = e.message || '';
+    if (msg.includes('ENOTFOUND')) res.json({ ok: false, detail: '域名解析失败，请检查 API URL 是否正确' });
+    else if (msg.includes('timeout') || msg.includes('TIMEOUT')) res.json({ ok: false, detail: '请求超时(10s)，请检查 API URL 是否正确' });
+    else if (msg.includes('401') || msg.includes('403')) res.json({ ok: false, detail: '鉴权失败(401/403)，请检查 API Key 是否正确' });
+    else res.json({ ok: false, detail: msg.substring(0, 200) });
+  }
+});
+
+module.exports = router;// GET /api/tasks/:id - 任务详情 + 所有分析节点
 router.get('/:id', (req, res) => {
   const task = db.prepare('SELECT * FROM tasks WHERE id = ?').get(req.params.id);
   if (!task) return res.status(404).json({ error: '任务不存在' });
@@ -62,6 +164,9 @@ router.get('/:id', (req, res) => {
   task.matchVerdict = task.match_verdict;
   task.analyses = task.analyses.map((a) => ({ ...a, citations: JSON.parse(a.citations || '[]') }));
   task.logs = JSON.parse(task.logs || '[]');
+  task.candidates = task.candidates ? JSON.parse(task.candidates) : [];
+  task.resumeTexts = task.resume_texts ? JSON.parse(task.resume_texts) : [];
+  task.resumeFileNames = task.resume_file_names ? JSON.parse(task.resume_file_names) : [];
   res.json(task);
 });
 
@@ -80,11 +185,12 @@ router.get('/:id/stream', (req, res) => {
     if (!t) { clearInterval(interval); return res.end(); }
     const nodes = db.prepare('SELECT * FROM analysis_nodes WHERE task_id = ? ORDER BY node_id').all(req.params.id);
     const analyses = nodes.map(a => ({ ...a, citations: JSON.parse(a.citations || '[]') }));
+    const candidates = t.candidates ? JSON.parse(t.candidates) : [];
     const data = JSON.stringify({
       type: t.status === 'completed' ? 'complete' : 'progress',
       task_id: t.id, status: t.status, progress: t.progress,
       status_msg: t.status_msg || '', overallScore: t.overall_score || 0,
-      matchVerdict: t.match_verdict, analyses,
+      matchVerdict: t.match_verdict, analyses, candidates,
       logs: JSON.parse(t.logs || '[]'),
     });
     res.write('data: ' + data + '\n\n');
@@ -164,6 +270,99 @@ async function analyzeTask(taskId) {
         const dt = (n.category === 'resume' && !hasResume) ? '<p>无简历上传，跳过</p>' : '<p>基础分析（无API Key）</p>';
         db.prepare("UPDATE analysis_nodes SET status='completed', summary=?, detail=?, score=75, updated_at=datetime('now') WHERE id=?").run(msg, dt, n.id);
       }
+
+    // ===== 生成候选人数据（基础模式） =====
+    // Build candidate info from resume texts
+    if (hasResume) {
+      try {
+        const resumeTexts = task.resume_texts ? JSON.parse(task.resume_texts) : [];
+        const resumeFileNames = task.resume_file_names ? JSON.parse(task.resume_file_names) : [];
+        if (resumeTexts.length > 0) {
+          const candidates = [];
+          const jdLower = task.query.toLowerCase();
+          const jdKeywords = ['项目', '管理', '团队', '交付', '系统', '集成', '沟通', '协调', '风险', '预算', '10年', '本科', 'pmp', '微服务', '云原生', 'k8s', '政务', '金融'];
+
+          for (let i = 0; i < resumeTexts.length; i++) {
+            const rt = resumeTexts[i] || '';
+            const fname = resumeFileNames[i] || ('简历' + (i + 1));
+            const rtLower = rt.toLowerCase();
+
+            // Extract name (first line)
+            const nameMatch = rt.match(/^\s*([\u4e00-\u9fa5]{2,4})/);
+            const name = nameMatch ? nameMatch[1].trim() : fname.replace(/\.[^.]+$/, '');
+
+            // Extract years of experience
+            const yearsMatch = rt.match(/(\d+)\s*年/);
+            const years = yearsMatch ? parseInt(yearsMatch[1]) : 0;
+
+            // Score based on keyword matching
+            let matched = 0;
+            const matchedKeywords = [];
+            const missedKeywords = [];
+            for (const kw of jdKeywords) {
+              if (rtLower.includes(kw)) {
+                matched++;
+                matchedKeywords.push(kw);
+              } else {
+                missedKeywords.push(kw);
+              }
+            }
+            const baseScore = Math.min(95, 45 + Math.round((matched / jdKeywords.length) * 50));
+            const yearsScore = years >= 10 ? 15 : years >= 5 ? 10 : 5;
+            const finalScore = Math.min(98, baseScore);
+
+            // Generate conclusion
+            let conclusion = '';
+            if (finalScore >= 80) conclusion = '匹配度较高，核心能力与岗位要求吻合';
+            else if (finalScore >= 65) conclusion = '部分匹配，有一定基础但存在差距';
+            else conclusion = '匹配度较低，需重点关注能力短板';
+
+            // Generate strength
+            const strengths = [];
+            if (matchedKeywords.includes('项目')) strengths.push('具备项目管理经验');
+            if (matchedKeywords.includes('管理')) strengths.push('有团队/业务管理经历');
+            if (matchedKeywords.includes('沟通') || matchedKeywords.includes('协调')) strengths.push('沟通协调能力良好');
+            if (matchedKeywords.includes('系统') || matchedKeywords.includes('集成')) strengths.push('有系统/集成项目背景');
+            if (matchedKeywords.includes('交付')) strengths.push('有项目交付经验');
+            if (years >= 10) strengths.push(years + '年工作经验，资深行业背景');
+            if (strengths.length === 0) strengths.push('具备基础从业经历');
+
+            // Generate weakness
+            const weaknesses = [];
+            if (!missedKeywords.includes('项目') && !missedKeywords.includes('管理')) {
+              // ok
+            }
+            if (missedKeywords.includes('风险')) weaknesses.push('未体现风险管理能力');
+            if (missedKeywords.includes('预算')) weaknesses.push('未体现预算管理经验');
+            if (missedKeywords.includes('pmp') || missedKeywords.includes('PMP')) { /* has pmp */ } else if (rtLower.includes('pmp') === false && rtLower.includes('项目管理师') === false) weaknesses.push('未持有PMP或软考高级等项目管理认证');
+            if (missedKeywords.includes('微服务')) weaknesses.push('未体现微服务架构相关经验');
+            if (missedKeywords.includes('云原生') || missedKeywords.includes('k8s')) weaknesses.push('未体现云原生/K8s技术背景');
+            if (missedKeywords.includes('政务') && missedKeywords.includes('金融')) weaknesses.push('未体现政务/金融行业项目经验');
+            if (years < 10 && years > 0) weaknesses.push('工作年限' + years + '年，未达到10年以上要求');
+            if (weaknesses.length === 0) weaknesses.push('简历信息有限，建议补充详细项目经验描述');
+
+            candidates.push({
+              rank: 0,
+              name: name,
+              resumeFileName: fname,
+              score: finalScore,
+              conclusion: conclusion,
+              strength: strengths.join('；'),
+              weakness: weaknesses.join('；'),
+            });
+          }
+
+          // Sort by score and assign ranks
+          candidates.sort((a, b) => b.score - a.score);
+          candidates.forEach((c, i) => { c.rank = i + 1; });
+
+          db.prepare("UPDATE tasks SET candidates=?, updated_at=datetime('now') WHERE id=?").run(JSON.stringify(candidates), taskId);
+          console.log('[AnalyzeV2] Generated', candidates.length, 'candidates');
+        }
+      } catch (e) {
+        console.error('[AnalyzeV2] Candidate generation error:', e.message);
+      }
+    }
       return;
     }
 
@@ -171,9 +370,9 @@ async function analyzeTask(taskId) {
     console.log('[AnalyzeV2] Starting search...');
     db.prepare("UPDATE tasks SET status_msg='正在全网搜索企业资料...', updated_at=datetime('now') WHERE id=?").run(taskId);
     const searchService = require('../services/searchService');
-    const customSearchUrl = aiCfg.searchApiUrl || '';
-    const customApiKey = aiCfg.searchApiKey || '';
-    const hasCustomSearch = customSearchUrl && customApiKey;
+    
+    
+    
 
     const results = { company: [], job: [] };
     const coMatch = task.query.match(/用人单位[：:]\s*([^\n]+)/);
@@ -185,13 +384,15 @@ async function analyzeTask(taskId) {
     ] : [];
     const jobKeywords = [task.query.substring(0, 100)];
     if (companyName) jobKeywords.push(companyName + ' 招聘 薪资');
-        if (hasCustomSearch) {
-      // ???????????? API
-      try {
-        const customResults = await searchService.searchCustomApi(companyName + ' ????', customSearchUrl, customApiKey);
+    // Try custom search if configured
+    try {
+      const searchRow = db.prepare("SELECT value FROM settings WHERE key='search_config'").get();
+      const searchCfg = searchRow ? JSON.parse(searchRow.value) : {};
+      if (searchCfg.apiUrl && searchCfg.apiKey && companyName) {
+        const customResults = await searchService.searchCustomApi(companyName + ' 招聘', searchCfg.apiUrl, searchCfg.apiKey);
         results.company = results.company.concat(customResults);
-      } catch(e) { console.log('[Search] Custom API error:', e.message); }
-    }
+      }
+    } catch(e) { console.log('[Search] Custom API error:', e.message); }
     for (const kw of companyKeywords) {
       if (results.company.length >= 8) break;
       try {
@@ -251,7 +452,12 @@ const sysPrompt = {
       interview: '你是面试训练师。基于JD生成面试题。最后评分。',
     };
 
-    const orders = ['position', 'company', 'profile', 'resume', 'interview'];
+    // Read enabled analysis categories and sub-nodes from frontend config
+    const enabledNodes = aiCfg.enabledNodes || ['position', 'company', 'profile', 'resume', 'interview'];
+    const enabledSubNodes = aiCfg.enabledSubNodes || [];
+    console.log('[AnalyzeV2] Enabled categories:', enabledNodes, '| Sub-nodes:', enabledSubNodes.length);
+    const orders = enabledNodes;
+    console.log('[AnalyzeV2] Enabled categories:', orders);
     let done = 0;
     for (const bid of orders) {
       const nodes = allNodes.filter(n => n.category === bid);
@@ -264,6 +470,11 @@ const sysPrompt = {
         continue;
       }
       const ps = nodes.map(async (node) => {
+        // Skip if this specific sub-node is disabled
+        if (enabledSubNodes.length > 0 && !enabledSubNodes.includes(node.node_id)) {
+          db.prepare("UPDATE analysis_nodes SET status='skipped', summary='已跳过', detail='<p>该分析项目已在全局配置中关闭</p>', updated_at=datetime('now') WHERE id=?").run(node.id);
+          return;
+        }
         for (let attempt = 0; attempt <= 1; attempt++) {
           try {
             db.prepare("UPDATE analysis_nodes SET status='running', updated_at=datetime('now') WHERE id=?").run(node.id);
@@ -389,6 +600,85 @@ const aiRes = await axios.post(aiBaseUrl+'/chat/completions', {
     logs.push('结论: '+(verdict==='MATCH'?'匹配':'不匹配'));
     const failed = updated.filter(n=>n.status==='failed').length;
     if (failed > 0) logs.push(failed+' 个节点异常');
+
+    // ===== 多简历候选人排名 =====
+    try {
+      const taskRow = db.prepare("SELECT resume_texts, resume_file_names FROM tasks WHERE id = ?").get(taskId);
+      const resumeTextsArr = taskRow?.resume_texts ? JSON.parse(taskRow.resume_texts) : [];
+      const resumeFileNamesArr = taskRow?.resume_file_names ? JSON.parse(taskRow.resume_file_names) : [];
+      if (resumeTextsArr.length > 1) {
+        console.log('[Candidates] Analyzing', resumeTextsArr.length, 'resumes...');
+        db.prepare("UPDATE tasks SET status_msg='正在对多份简历进行排名分析...', updated_at=datetime('now') WHERE id=?").run(taskId);
+        
+        const candidates = [];
+        for (let ri = 0; ri < resumeTextsArr.length; ri++) {
+          const rText = resumeTextsArr[ri];
+          const rName = resumeFileNamesArr[ri] || '简历 #' + (ri + 1);
+          try {
+            // Use AI to score each resume against the JD
+            const sp = '你是职业评估专家。对以下简历进行匹配度评分，仅返回 JSON 格式。';
+                        const uc2 = `?????${task.query.substring(0, 2000)}
+
+?????${rText.substring(0, 3000)}
+
+??? JSON ?????
+{
+  "score": <0-100??>,
+  "conclusion": "<???????>",
+  "strength": "<??>",
+  "weakness": "<??>",
+  "name": "<??????????>"
+}
+???? JSON????????`;
+const aiRes2 = await axios.post(aiBaseUrl+'/chat/completions', {
+              model: aiModel,
+              messages: [{ role: 'system', content: sp }, { role: 'user', content: uc2 }],
+              temperature: 0.2, max_tokens: 1024,
+            }, {
+              headers: { 'Authorization': 'Bearer '+aiApiKey, 'Content-Type': 'application/json' },
+              timeout: 30000,
+            });
+            
+            let content = aiRes2.data.choices?.[0]?.message?.content || '';
+            // Extract JSON from response
+            const jsonMatch = content.match(/\{[^{}]*\}/);
+            if (jsonMatch) {
+              const parsed = JSON.parse(jsonMatch[0]);
+              candidates.push({
+                rank: 0, // Will be computed after sorting
+                resumeFileName: rName,
+                name: parsed.name || rName.replace(/\.[^.]+$/, ''),
+                score: Math.min(100, Math.max(0, parseInt(parsed.score) || 50)),
+                conclusion: parsed.conclusion || '',
+                strength: parsed.strength || '',
+                weakness: parsed.weakness || '',
+                position: '',
+                company: '',
+              });
+            }
+          } catch (e) {
+            console.error('[Candidates] AI error for', rName, ':', e.message);
+            candidates.push({
+              rank: 0, resumeFileName: rName, name: rName.replace(/\.[^.]+$/, ''),
+              score: 50, conclusion: '分析异常', strength: '', weakness: '',
+              position: '', company: '',
+            });
+          }
+        }
+        
+        // Sort by score descending and assign ranks
+        candidates.sort((a, b) => b.score - a.score);
+        candidates.forEach((c, i) => c.rank = i + 1);
+        
+        db.prepare("UPDATE tasks SET candidates=?, status_msg='多简历候选人排名完成', updated_at=datetime('now') WHERE id=?").run(JSON.stringify(candidates), taskId);
+        logs.push('候选人排名: ' + candidates.length + '人');
+        console.log('[Candidates] Ranking complete:', candidates.length, 'candidates');
+      }
+    } catch (e) {
+      console.error('[Candidates] Error:', e.message);
+      logs.push('候选人排名异常: ' + e.message);
+    }
+
     db.prepare("UPDATE tasks SET status='completed', progress=100, status_msg='分析完成', overall_score=?, match_verdict=?, logs=?, updated_at=datetime('now') WHERE id=?").run(avg, verdict, JSON.stringify(logs), taskId);
     console.log('[AnalyzeV2] Done:', taskId, 'Score:', avg, 'Failed:', failed);
   } catch(e) {
@@ -437,141 +727,3 @@ router.post('/parse-resume', (req, res) => {
     res.json({ text: resumeText, fileName: req.file.originalname, length: resumeText.length });
   });
 });
-
-// POST /api/tasks/fetch-url - 抓取招聘页面内容
-router.post('/fetch-url', async (req, res) => {
-  const { url } = req.body;
-  if (!url) return res.status(400).json({ error: '请提供URL' });
-  try {
-    const axios = require('axios');
-    const html = await axios.get(url, {
-      headers: {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-        'Accept-Language': 'zh-CN,zh;q=0.9',
-      },
-      timeout: 20000,
-    });
-    // 提取正文文本（去除 HTML 标签、CSS、JS）
-    let text = html.data
-      .replace(/<script[\s\S]*?<\/script>/gi, '')
-      .replace(/<style[\s\S]*?<\/style>/gi, '')
-      .replace(/<[^>]+>/g, ' ')
-      .replace(/&[a-z]+;/g, ' ')
-      .replace(/\s+/g, ' ')
-      .trim();
-    // 只保留有意义的文本段
-    const lines = text.split(/\n/).map(l => l.trim()).filter(l => l.length > 8);
-    text = lines.join('\n').substring(0, 10000);
-    
-    if (text.length < 50) return res.status(400).json({ error: '未能从该URL提取到有效内容，请直接粘贴招聘简章文本' });
-    
-    res.json({ text, url, length: text.length });
-  } catch (e) {
-    res.status(500).json({ error: '抓取失败: ' + (e.message || '') });
-  }
-});
-
-
-// POST /api/tasks/test-ai - 测试AI模型连接（作为代理，避免前端跨域）
-router.post('/test-ai', async (req, res) => {
-  const { baseUrl, apiKey, model } = req.body;
-  if (!baseUrl || !apiKey || !model) {
-    return res.status(400).json({ error: '请填写完整参数（baseUrl, apiKey, model）' });
-  }
-  try {
-    const url = (baseUrl.replace(/\/+$/, '')) + '/chat/completions';
-    console.log('[TestAI] Testing:', url, 'model:', model);
-    const aiRes = await axios.post(url, {
-      model: model,
-      messages: [{ role: 'user', content: '请返回一句"接口连通成功"的确认消息。无需其他内容。' }],
-      temperature: 0.1, max_tokens: 100,
-    }, {
-      headers: {
-        'Authorization': 'Bearer ' + apiKey,
-        'Content-Type': 'application/json',
-      },
-      timeout: 15000,
-    });
-    const content = aiRes.data?.choices?.[0]?.message?.content || '';
-    const status = content.includes('接口连通成功') ? 'ok' : 'response_received';
-    res.json({
-      status,
-      content: content.substring(0, 500),
-      model: aiRes.data?.model || model,
-      detail: '连通成功，返回内容包含' + content.length + '字符',
-    });
-  } catch (e) {
-    const errInfo = {
-      error: '连接失败',
-      detail: e.message || '未知错误',
-      status: e.response?.status || 0,
-      statusText: e.response?.statusText || '',
-    };
-    if (e.response?.status === 401) errInfo.detail = 'API Key 无效或未授权（401）';
-    else if (e.response?.status === 402) errInfo.detail = 'API 账户余额不足（402），请检查账户充值状态';
-    else if (e.response?.status === 404) errInfo.detail = '接口地址不存在（404），请检查 base_url 路径是否正确';
-    else if (e.response?.status === 402) errInfo.detail = 'API 账户余额不足（402），请检查账户充值状态';
-    else if (e.response?.status === 422) errInfo.detail = '请求参数格式错误（422），检查 model 名称是否正确';
-    else if (e.code === 'ECONNREFUSED') errInfo.detail = '连接被拒绝，检查 API Base URL 是否正确';
-    else if (e.code === 'ECONNABORTED' || e.message?.includes('timeout')) errInfo.detail = '请求超时(15s)，检查 API Base URL 是否可访问';
-    console.error('[TestAI] Error:', errInfo);
-    res.status(500).json(errInfo);
-  }
-});
-
-
-// POST /api/tasks/test-search - 测试搜索引擎可用性
-router.get('/test-search', async (req, res) => {
-  try {
-    const searchService = require('../services/searchService');
-    const customSearchUrl = aiCfg.searchApiUrl || '';
-    const customApiKey = aiCfg.searchApiKey || '';
-    const hasCustomSearch = customSearchUrl && customApiKey;
-
-    const results = await searchService.searchWithRetry('test', 'searchBingCn');
-    res.json({ ok: results && results.length > 0, msg: results ? 'Bing 返回 ' + results.length + ' 条结果' : '无结果' });
-  } catch (e) {
-    res.json({ ok: false, msg: e.message || '搜索引擎不可达' });
-  }
-});
-
-
-// POST /api/tasks/test-search-api - 测试用户配置的搜索引擎 API
-router.post('/test-search-api', async (req, res) => {
-  const { apiUrl, apiKey } = req.body;
-  if (!apiUrl || !apiKey) {
-    return res.status(400).json({ ok: false, error: '请填写 API 地址和密钥' });
-  }
-  try {
-    // 测试请求：发一个简单搜索查询
-    const testUrl = apiUrl.includes('?') ? apiUrl + '&q=test' : apiUrl + '?q=test';
-    const response = await axios.get(testUrl, {
-      headers: {
-        'Authorization': 'Bearer ' + apiKey,
-        'Ocp-Apim-Subscription-Key': apiKey,
-        'User-Agent': 'Mozilla/5.0',
-      },
-      timeout: 10000,
-      validateStatus: () => true,
-    });
-    if (response.status >= 200 && response.status < 500) {
-      const data = response.data || {};
-      const results = data.items || data.results || data.webPages?.value || data.organic_results || [];
-      res.json({
-        ok: true,
-        msg: '状态码: ' + response.status + ', 返回 ' + (Array.isArray(results) ? results.length : 'JSON') + ' 条结果',
-        detail: JSON.stringify(data).substring(0, 300),
-      });
-    } else {
-      res.json({ ok: false, detail: 'HTTP ' + response.status + ': ' + JSON.stringify(response.data).substring(0, 200) });
-    }
-  } catch (e) {
-    const msg = e.message || '';
-    if (msg.includes('ENOTFOUND')) res.json({ ok: false, detail: '域名解析失败，请检查 API URL 是否正确' });
-    else if (msg.includes('timeout') || msg.includes('TIMEOUT')) res.json({ ok: false, detail: '请求超时(10s)，请检查 API URL 是否正确' });
-    else if (msg.includes('401') || msg.includes('403')) res.json({ ok: false, detail: '鉴权失败(401/403)，请检查 API Key 是否正确' });
-    else res.json({ ok: false, detail: msg.substring(0, 200) });
-  }
-});
-
-module.exports = router;
