@@ -137,20 +137,7 @@ deep-search/
 
 ---
 
-## API 接口概览
 
-| 接口 | 方法 | 说明 |
-|------|------|------|
-| "/api/tasks" | POST | 创建分析任务
-| "/api/tasks/:id" | GET | 获取任务详情
-| "/api/tasks/:id/stream" | GET | SSE 流式进度
-| "/api/tasks/parse-resume" | POST | 解析简历文件
-| "/api/tasks/fetch-url" | POST | 抓取网页内容
-| "/api/tasks/test-ai" | POST | 测试 AI 接口连通
-| "/api/settings" | GET | 获取全局配置
-| "/api/health" | GET | 服务健康检查
-
----
 
 ## 常见问题
 
