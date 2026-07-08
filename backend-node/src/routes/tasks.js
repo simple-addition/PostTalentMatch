@@ -14,8 +14,16 @@ const upload = multer({ dest: uploadDir, limits: { fileSize: 50 * 1024 * 1024 } 
 
 // POST /api/tasks - 创建新分析任务
 router.post('/', (req, res) => {
-  const { query, tempUrls, aiConfig, resumeText, resumeFileName, lang, resumeTexts, resumeFileNames, companyName, urls: bodyUrls } = req.body;
+  const { query, tempUrls, aiConfig, resumeText, resumeFileName, lang, resumeTexts, resumeFileNames, companyName, urls: bodyUrls, type } = req.body;
   if (!query || !query.trim()) return res.status(400).json({ error: '招聘简章不能为空' });
+
+  // HR screening mode - skip web crawling and analysis nodes
+  if (type === 'hr_screening') {
+    const taskId = uuidv4();
+    db.prepare("INSERT INTO tasks (id, query, status, progress, ai_config, resume_texts, resume_file_names, lang) VALUES (?, ?, 'pending', 0, ?, ?, ?, ?)").run(taskId, query, JSON.stringify(aiConfig || {}), JSON.stringify(resumeTexts || []), JSON.stringify(resumeFileNames || []), lang || 'zh-CN');
+    hrScreenTask(taskId);
+    return res.json({ task_id: taskId });
+  }
 
   const taskId = uuidv4();
   const defaultUrlsRow = db.prepare("SELECT value FROM settings WHERE key = 'default_urls'").get();
@@ -247,6 +255,78 @@ router.post('/:id/retry/:nodeId', (req, res) => {
 // =========================
 // 异步分析函数 V2
 // =========================
+async function hrScreenTask(taskId) {
+  console.log('[HRScreen] Starting screening:', taskId);
+  const task = db.prepare("SELECT * FROM tasks WHERE id = ?").get(taskId);
+  if (!task) return;
+  const rTexts = JSON.parse(task.resume_texts || '[]');
+  const rNames = JSON.parse(task.resume_file_names || '[]');
+  const aiCfg = JSON.parse(task.ai_config || '{}');
+  const aiModel = aiCfg.model || '';
+  const aiBaseUrl = aiCfg.baseUrl ? aiCfg.baseUrl.replace(/\/+$/, '') : '';
+  const aiApiKey = aiCfg.apiKey || '';
+  
+  if (!aiBaseUrl || !aiModel) {
+    db.prepare("UPDATE tasks SET status='failed', status_msg='AI model not configured' WHERE id=?").run(taskId);
+    return;
+  }
+  
+  db.prepare("UPDATE tasks SET progress=10, status_msg='正在解析简历...', updated_at=datetime('now') WHERE id=?").run(taskId);
+  
+  const candidates = [];
+  const total = Math.min(rTexts.length, 100);
+  
+  for (let i = 0; i < total; i++) {
+    const rText = rTexts[i] || '';
+    const rName = rNames[i] || ('简历 #' + (i + 1));
+    
+    if (!rText || rText.trim().length < 10) {
+      candidates.push({ rank: 0, resumeFileName: rName, name: '', score: 0, conclusion: '无有效文本', strength: '', weakness: '' });
+      continue;
+    }
+    
+    const pct = 10 + Math.floor((i / total) * 70);
+    db.prepare("UPDATE tasks SET progress=?, status_msg='正在评估 ' || ? || ' (' + ? || '/' || ? + ')', updated_at=datetime('now') WHERE id=?").run(pct, rName, (i+1).toString(), total.toString(), taskId);
+    
+    try {
+      const prompt = '你是职业评估专家。对以下简历进行岗位匹配度评分，仅返回 JSON 格式。\n\n岗位描述: ' + task.query.substring(0, 3000) + '\n\n简历内容: ' + rText.substring(0, 4000) + '\n\n返回 JSON: { "score": <0-100>, "conclusion": "<匹配评价>", "strength": "<优势>", "weakness": "<不足>", "name": "<姓名>" }';
+      const aiRes = await axios.post(aiBaseUrl + '/chat/completions', {
+        model: aiModel,
+        messages: [{ role: 'user', content: prompt }],
+        temperature: 0.2, max_tokens: 1024,
+      }, {
+        headers: { 'Authorization': 'Bearer ' + aiApiKey, 'Content-Type': 'application/json' },
+        timeout: 30000,
+      });
+      
+      let c = aiRes.data.choices?.[0]?.message?.content || '';
+      const m = c.match(/\{[^{}]*\}/);
+      if (m) {
+        const p = JSON.parse(m[0]);
+        candidates.push({
+          rank: 0, resumeFileName: rName,
+          name: p.name || rName.replace(/\.[^.]+$/, ''),
+          score: Math.min(100, Math.max(0, parseInt(p.score) || 50)),
+          conclusion: p.conclusion || '',
+          strength: p.strength || '',
+          weakness: p.weakness || '',
+        });
+      }
+    } catch (e) {
+      console.error('[HRScreen] AI error for', rName, ':', e.message);
+      candidates.push({ rank: 0, resumeFileName: rName, name: rName.replace(/\.[^.]+$/, ''), score: 0, conclusion: '分析异常', strength: '', weakness: '' });
+    }
+    
+    await new Promise(r => setTimeout(r, 200));
+  }
+  
+  candidates.sort((a, b) => b.score - a.score);
+  candidates.forEach((c, i) => c.rank = i + 1);
+  
+  db.prepare("UPDATE tasks SET candidates=?, status='completed', progress=100, status_msg='筛选完成', overall_score=?, updated_at=datetime('now') WHERE id=?").run(JSON.stringify(candidates), candidates[0]?.score || 0, taskId);
+  console.log('[HRScreen] Done:', taskId, 'candidates:', candidates.length);
+}
+
 async function analyzeTask(taskId) {
   try {
     const task = db.prepare('SELECT * FROM tasks WHERE id = ?').get(taskId);

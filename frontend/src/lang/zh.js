@@ -130,5 +130,14 @@ const zh = {
   "top_n_config": "候选人显示数量",
   "top_n_label": "多份简历分析后显示前 N 名候选人"
 }
-export default zh
-
+export default zh,
+  "hr_title": "公司人事简历筛选",
+  "hr_subtitle": "输入岗位描述，上传简历文件，系统自动进行匹配度评估排序",
+  "hr_jd_label": "岗位描述",
+  "hr_resume_upload": "上传简历文件",
+  "hr_start": "开始筛选",
+  "hr_result_title": "简历筛选结果",
+  "hr_top15": "展示匹配度排名前 15 名候选人",
+  "hr_export": "导出报告",
+  "hr_new": "新建筛选"
+}

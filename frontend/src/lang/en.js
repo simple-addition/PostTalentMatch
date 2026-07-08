@@ -131,5 +131,14 @@ const en = {
   "top_n_config": "Candidate Display Count",
   "top_n_label": "Show top N candidates after multi-resume analysis"
 }
-export default en
-
+export default en,
+  "hr_title": "HR Resume Screening",
+  "hr_subtitle": "Enter job description and upload resumes for automatic match scoring and ranking",
+  "hr_jd_label": "Job Description",
+  "hr_resume_upload": "Upload Resume Files",
+  "hr_start": "Start Screening",
+  "hr_result_title": "Screening Results",
+  "hr_top15": "Top 15 candidates ranked by match score",
+  "hr_export": "Export Report",
+  "hr_new": "New Screening"
+}
