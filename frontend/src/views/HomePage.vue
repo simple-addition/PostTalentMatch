@@ -8,11 +8,11 @@
           <el-option label="中文 (简体)" value="zh-CN" />
           <el-option label="English" value="en" />
         </el-select>
-        <el-button @click=".push('/config')" size="small" class="cfg-btn">⚙️ 全局配置</el-button>
+        <el-button @click="$router.push('/config')" size="small" class="cfg-btn">⚙️ 全局配置</el-button>
       </div>
     </div>
     <div class="home-cards">
-      <div class="home-card" @click=".push('/search')">
+      <div class="home-card" @click="$router.push('/search')">
         <div class="card-icon-wrap blue">
           <span class="card-icon">🎯</span>
         </div>
@@ -20,7 +20,7 @@
         <p class="card-desc">适合狩头顾问使用，支持全网信息采集与 18 项多维度深度分析。包含企业研判、岗位拆解、简历诊断、面试筹备全流程。</p>
         <div class="card-action blue-bg">进入全维度分析 →</div>
       </div>
-      <div class="home-card" @click=".push('/hr-screening')">
+      <div class="home-card" @click="$router.push('/hr-screening')">
         <div class="card-icon-wrap green">
           <span class="card-icon">🧑‍💼</span>
         </div>
