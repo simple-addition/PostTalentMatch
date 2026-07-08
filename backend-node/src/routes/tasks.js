@@ -289,7 +289,7 @@ async function hrScreenTask(taskId) {
     db.prepare("UPDATE tasks SET progress=?, status_msg='正在评估 ' || ? || ' (' + ? || '/' || ? + ')', updated_at=datetime('now') WHERE id=?").run(pct, rName, (i+1).toString(), total.toString(), taskId);
     
     try {
-      const prompt = '你是职业评估专家。对以下简历进行岗位匹配度评分，仅返回 JSON 格式。\n\n岗位描述: ' + task.query.substring(0, 3000) + '\n\n简历内容: ' + rText.substring(0, 4000) + '\n\n返回 JSON: { "score": <0-100>, "dimScores": [<专业能力0-100>, <工作经验0-100>, <教育背景0-100>, <软技能0-100>, <文化组合0-100>], "conclusion": "<匹配评价>", "strength": "<优势>", "weakness": "<不足>", "name": "<姓名>" }';
+      const prompt = '你是职业评估专家。对以下简历进行岗位匹配度评分，仅返回 JSON 格式。\n\n岗位描述: ' + task.query.substring(0, 3000) + '\n\n简历内容: ' + rText.substring(0, 4000) + '\n\n返回 JSON: { "score": <0-100>, "dimScores": [<基本面0-100>, <逻辑链0-100>, <成长性0-100>, <含金量0-100>, <软实力与动机0-100>], "conclusion": "<匹配评价>", "strength": "<优势>", "weakness": "<不足>", "name": "<姓名>" }';
       const aiRes = await axios.post(aiBaseUrl + '/chat/completions', {
         model: aiModel,
         messages: [{ role: 'user', content: prompt }],
