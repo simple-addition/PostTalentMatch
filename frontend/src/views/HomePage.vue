@@ -1,29 +1,33 @@
 <template>
-  <div style="min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;background:linear-gradient(135deg,#667eea 0%,#764ba2 100%);padding:24px">
-    <div style="text-align:center;margin-bottom:48px">
-      <h1 style="font-size:42px;color:#fff;font-weight:700;margin-bottom:12px;text-shadow:0 2px 10px rgba(0,0,0,0.3)">🔍 求职者全维度深度评估系统</h1>
-      <p style="font-size:18px;color:rgba(255,255,255,0.85)">AI 驱动的职位与简历智能匹配分析平台</p>
-    </div>
-    <div style="display:flex;gap:32px;flex-wrap:wrap;justify-content:center;max-width:900px">
-      <div @click=".push('/search')" style="width:380px;padding:40px 32px;background:#fff;border-radius:20px;cursor:pointer;box-shadow:0 10px 40px rgba(0,0,0,0.15);transition:all 0.3s ease;text-align:center" @mouseenter=".target.style.transform='translateY(-8px)'" @mouseleave=".target.style.transform='translateY(0)'">
-        <div style="font-size:64px;margin-bottom:16px">🎯</div>
-        <h2 style="font-size:24px;color:#303133;margin-bottom:12px">狩头公司岗位简历评估</h2>
-        <p style="font-size:14px;color:#909399;line-height:1.8;text-align:left">适合狩头顾问使用，支持全网信息采集与 18 项多维度深度分析。包含企业研判、岗位拆解、简历诊断、面试筹备全流程。</p>
-        <div style="margin-top:24px;padding:10px 24px;background:linear-gradient(135deg,#667eea,#764ba2);color:#fff;border-radius:30px;display:inline-block;font-size:15px;font-weight:600">进入全维度分析 →</div>
-      </div>
-      <div @click=".push('/hr-screening')" style="width:380px;padding:40px 32px;background:#fff;border-radius:20px;cursor:pointer;box-shadow:0 10px 40px rgba(0,0,0,0.15);transition:all 0.3s ease;text-align:center" @mouseenter=".target.style.transform='translateY(-8px)'" @mouseleave=".target.style.transform='translateY(0)'">
-        <div style="font-size:64px;margin-bottom:16px">🧑‍💼</div>
-        <h2 style="font-size:24px;color:#303133;margin-bottom:12px">公司人事简历筛选</h2>
-        <p style="font-size:14px;color:#909399;line-height:1.8;text-align:left">适合 HR / 招聘主管使用，支持一次性上传最多 100 份简历，系统自动对照岗位要求进行匹配度评估排序，筛选出前 15 名候选人。</p>
-        <div style="margin-top:24px;padding:10px 24px;background:linear-gradient(135deg,#43e97b,#38f9d7);color:#fff;border-radius:30px;display:inline-block;font-size:15px;font-weight:600">进入简历筛选 →</div>
+  <div class="home-page">
+    <div class="home-header">
+      <h1 class="home-title">职位与简历智能匹配分析平台</h1>
+      <p class="home-subtitle">AI 驱动的深度评估系统</p>
+      <div class="home-lang-bar">
+        <el-select v-model="currentLang" size="small" style="width:130px" @change="switchLang">
+          <el-option label="中文 (简体)" value="zh-CN" />
+          <el-option label="English" value="en" />
+        </el-select>
+        <el-button @click=".push('/config')" size="small" class="cfg-btn">⚙️ 全局配置</el-button>
       </div>
     </div>
-    <div style="margin-top:48px;display:flex;gap:16px;align-items:center">
-      <el-button @click=".push('/config')" size="large" style="background:rgba(255,255,255,0.2);color:#fff;border:1px solid rgba(255,255,255,0.3);font-size:16px;padding:12px 32px;border-radius:30px;backdrop-filter:blur(10px)">⚙️ 全局配置</el-button>
-      <el-select v-model="currentLang" size="large" style="width:150px" @change="switchLang">
-        <el-option label="中文 (简体)" value="zh-CN" />
-        <el-option label="English" value="en" />
-      </el-select>
+    <div class="home-cards">
+      <div class="home-card" @click=".push('/search')">
+        <div class="card-icon-wrap blue">
+          <span class="card-icon">🎯</span>
+        </div>
+        <h2 class="card-title">狩头公司岗位简历评估</h2>
+        <p class="card-desc">适合狩头顾问使用，支持全网信息采集与 18 项多维度深度分析。包含企业研判、岗位拆解、简历诊断、面试筹备全流程。</p>
+        <div class="card-action blue-bg">进入全维度分析 →</div>
+      </div>
+      <div class="home-card" @click=".push('/hr-screening')">
+        <div class="card-icon-wrap green">
+          <span class="card-icon">🧑‍💼</span>
+        </div>
+        <h2 class="card-title">公司人事简历筛选</h2>
+        <p class="card-desc">适合 HR / 招聘主管使用，支持一次性上传最多 100 份简历，系统自动对照岗位要求进行匹配度评估排序，筛选出前 15 名候选人。</p>
+        <div class="card-action green-bg">进入简历筛选 →</div>
+      </div>
     </div>
   </div>
 </template>
@@ -32,3 +36,101 @@
 import { useLang } from "../lang"
 const { t, currentLang, switchLang } = useLang()
 </script>
+
+<style scoped>
+.home-page {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: #f0f2f5;
+  padding: 24px;
+}
+.home-header {
+  text-align: center;
+  margin-bottom: 56px;
+}
+.home-title {
+  font-size: 32px;
+  color: #1a1a2e;
+  font-weight: 700;
+  margin: 0 0 8px;
+  letter-spacing: 1px;
+}
+.home-subtitle {
+  font-size: 16px;
+  color: #8c8c8c;
+  margin: 0 0 24px;
+}
+.home-lang-bar {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+  align-items: center;
+}
+.cfg-btn {
+  background: #fff !important;
+  border: 1px solid #d9d9d9 !important;
+  color: #595959 !important;
+  border-radius: 6px !important;
+  padding: 5px 16px !important;
+}
+.home-cards {
+  display: flex;
+  gap: 40px;
+  justify-content: center;
+  max-width: 800px;
+  width: 100%;
+}
+.home-card {
+  flex: 1;
+  max-width: 360px;
+  background: #fff;
+  border-radius: 16px;
+  padding: 40px 32px;
+  cursor: pointer;
+  transition: all 0.25s ease;
+  box-shadow: 0 2px 12px rgba(0,0,0,0.06);
+  text-align: center;
+}
+.home-card:hover {
+  box-shadow: 0 8px 32px rgba(0,0,0,0.10);
+  transform: translateY(-4px);
+}
+.card-icon-wrap {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 20px;
+}
+.card-icon-wrap.blue { background: #e6f7ff; }
+.card-icon-wrap.green { background: #f6ffed; }
+.card-icon { font-size: 32px; }
+.card-title {
+  font-size: 20px;
+  color: #262626;
+  font-weight: 600;
+  margin: 0 0 12px;
+}
+.card-desc {
+  font-size: 13px;
+  color: #8c8c8c;
+  line-height: 1.8;
+  text-align: left;
+  margin: 0 0 24px;
+}
+.card-action {
+  display: inline-block;
+  padding: 8px 28px;
+  border-radius: 20px;
+  font-size: 14px;
+  font-weight: 500;
+  color: #fff;
+}
+.blue-bg { background: linear-gradient(135deg, #1890ff, #36cfc9); }
+.green-bg { background: linear-gradient(135deg, #52c41a, #73d13d); }
+</style>

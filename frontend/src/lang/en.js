@@ -1,4 +1,4 @@
-﻿// ============================================================
+// ============================================================
 // English Language Config
 // ============================================================
 const en = {
@@ -129,9 +129,7 @@ const en = {
   "candidate_strength": "Strengths",
   "candidate_weakness": "Weaknesses",
   "top_n_config": "Candidate Display Count",
-  "top_n_label": "Show top N candidates after multi-resume analysis"
-}
-export default en,
+  "top_n_label": "Show top N candidates after multi-resume analysis",
   "hr_title": "HR Resume Screening",
   "hr_subtitle": "Enter job description and upload resumes for automatic match scoring and ranking",
   "hr_jd_label": "Job Description",
@@ -142,3 +140,4 @@ export default en,
   "hr_export": "Export Report",
   "hr_new": "New Screening"
 }
+export default en

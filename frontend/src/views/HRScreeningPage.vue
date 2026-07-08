@@ -6,8 +6,8 @@
         <p style="color:#909399;font-size:13px">{{ t("hr_subtitle") }}</p>
       </div>
       <div style="display:flex;gap:8px">
-        <el-button @click=".push('/')" size="small">🏠 {{ isChinese ? "返回首页" : "Home" }}</el-button>
-        <el-button @click=".push('/config')" size="small">⚙️ {{ t("btn_config") }}</el-button>
+        <el-button @click="$router.push('/')" size="small">🏠 {{ isChinese ? "返回首页" : "Home" }}</el-button>
+        <el-button @click="$router.push('/config')" size="small">⚙️ {{ t("btn_config") }}</el-button>
       </div>
     </div>
     <el-card shadow="never" style="margin-bottom:16px;border-radius:8px;border:1px solid #e4e7ed">
@@ -28,7 +28,7 @@
       </template>
       <div>
         <input type="file" ref="fileInputRef" multiple accept=".pdf,.doc,.docx,.txt,.png,.jpg,.jpeg,.bmp,.webp" style="display:none" @change="handleFileSelect" />
-        <el-button size="small" type="primary" @click=".fileInputRef.click()">{{ t("resume_upload_btn") }}</el-button>
+        <el-button size="small" type="primary" @click="fileInputRef?.click()">{{ t("resume_upload_btn") }}</el-button>
         <span style="margin-left:8px;font-size:12px;color:#909399">{{ files.length > 0 ? (isChinese ? "已选择 " + files.length + " 份文件（最多100份）" : files.length + " files selected (max 100)") : "" }}</span>
       </div>
       <div style="font-size:12px;color:#909399;margin-top:8px">{{ isChinese ? "支持 .pdf / .doc / .docx / .txt / .png / .jpg / .jpeg / .bmp / .webp 格式，可一次性上传最多 100 份简历" : "Supports .pdf .doc .docx .txt .png .jpg .jpeg .bmp .webp. Upload up to 100 resumes." }}</div>
