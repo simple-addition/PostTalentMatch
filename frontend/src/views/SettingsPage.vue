@@ -1,4 +1,4 @@
-﻿﻿<template>
+﻿﻿﻿﻿﻿﻿<template>
   <div style="max-width:860px;margin:0 auto;padding:24px">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:24px">
       <h2 style="font-size:22px;color:#303133">{{ t("config_title") }}</h2>

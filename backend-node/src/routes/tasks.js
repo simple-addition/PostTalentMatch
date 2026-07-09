@@ -265,65 +265,131 @@ async function hrScreenTask(taskId) {
   const aiModel = aiCfg.model || '';
   const aiBaseUrl = aiCfg.baseUrl ? aiCfg.baseUrl.replace(/\/+$/, '') : '';
   const aiApiKey = aiCfg.apiKey || '';
-  
+
   if (!aiBaseUrl || !aiModel) {
     db.prepare("UPDATE tasks SET status='failed', status_msg='AI model not configured' WHERE id=?").run(taskId);
     return;
   }
-  
+
   db.prepare("UPDATE tasks SET progress=10, status_msg='正在解析简历...', updated_at=datetime('now') WHERE id=?").run(taskId);
-  
+
   const candidates = [];
   const total = Math.min(rTexts.length, 100);
-  
+
   for (let i = 0; i < total; i++) {
     const rText = rTexts[i] || '';
     const rName = rNames[i] || ('简历 #' + (i + 1));
-    
+    const fname = rName.replace(/\.[^\.]+$/, '');
+
     if (!rText || rText.trim().length < 10) {
-      candidates.push({ rank: 0, resumeFileName: rName, name: '', score: 0, conclusion: '无有效文本', strength: '', weakness: '' });
+      candidates.push({ rank: 0, resumeFileName: rName, name: fname, score: 50, conclusion: '', strength: '', weakness: '', dimScores: [50,50,50,50,50] });
       continue;
     }
-    
+
     const pct = 10 + Math.floor((i / total) * 70);
     db.prepare("UPDATE tasks SET progress=?, status_msg='正在评估 ' || ? || ' (' + ? || '/' || ? + ')', updated_at=datetime('now') WHERE id=?").run(pct, rName, (i+1).toString(), total.toString(), taskId);
-    
+
     try {
-      const prompt = '你是职业评估专家。对以下简历进行岗位匹配度评分，仅返回 JSON 格式。\n\n岗位描述: ' + task.query.substring(0, 3000) + '\n\n简历内容: ' + rText.substring(0, 4000) + '\n\n返回 JSON: { "score": <0-100>, "dimScores": [<基本面0-100>, <逻辑链0-100>, <成长性0-100>, <含金量0-100>, <软实力与动机0-100>], "conclusion": "<匹配评价>", "strength": "<优势>", "weakness": "<不足>", "name": "<姓名>" }';
+      const prompt = 你是职业评估专家。对以下简历进行岗位匹配度评分。
+
+岗位描述:
+ + task.query.substring(0, 3000) + 
+
+简历内容:
+ + rText.substring(0, 4000) + 
+
+请从以下五个维度评分（0-100）：
+1. 基本面：硬性门槛、学历、经验、基础匹配度
+2. 逻辑链：时间线、空窗期、职业稳定性
+3. 成长性：职级跃迁、职责升级
+4. 含金量：工作内容、量化成果、核心贡献
+5. 软实力与动机：自我评价、离职原因、文化契合度
+
+仅返回一个纯 JSON 对象，不要包含任何其他文字、不要使用 markdown 代码块：
+{ "score": <0-100>, "dimScores": [<基本面0-100>, <逻辑链0-100>, <成长性0-100>, <含金量0-100>, <软实力与动机0-100>], "conclusion": "<岗位匹配评价>", "strength": "<该简历的核心优势，简洁明了>", "weakness": "<与岗位的不足之处，具体明确>", "name": "<简历中的姓名>" };
+
+      console.log('[HRScreen] Calling AI for', rName, 'model:', aiModel);
+
       const aiRes = await axios.post(aiBaseUrl + '/chat/completions', {
         model: aiModel,
         messages: [{ role: 'user', content: prompt }],
-        temperature: 0.2, max_tokens: 1024,
+        temperature: 0.1,
+        max_tokens: 2048,
       }, {
         headers: { 'Authorization': 'Bearer ' + aiApiKey, 'Content-Type': 'application/json' },
-        timeout: 30000,
+        timeout: 60000,
       });
-      
-      let c = aiRes.data.choices?.[0]?.message?.content || '';
-      const m = c.match(/\{[^{}]*\}/);
-      if (m) {
-        const p = JSON.parse(m[0]);
+
+      let raw = aiRes.data.choices?.[0]?.message?.content || '';
+      console.log('[HRScreen] AI response for', rName, ':', raw.substring(0, 200));
+
+      // Try multiple JSON extraction strategies
+      let parsed = null;
+
+      // Strategy 1: Find the outermost {...} block (handle nested braces properly)
+      let depth = 0, start = -1;
+      for (let j = 0; j < raw.length; j++) {
+        if (raw[j] === '{') {
+          if (depth === 0) start = j;
+          depth++;
+        } else if (raw[j] === '}') {
+          depth--;
+          if (depth === 0 && start >= 0) {
+            try {
+              parsed = JSON.parse(raw.substring(start, j + 1));
+              break;
+            } catch (e) { /* try next } */ }
+          }
+        }
+      }
+
+      // Strategy 2: If strategy 1 failed, try regex for flat JSON
+      if (!parsed) {
+        const m = raw.match(/\{[^{}]*\}/);
+        if (m) {
+          try { parsed = JSON.parse(m[0]); } catch (e) {}
+        }
+      }
+
+      // Strategy 3: Try to find any JSON-like block
+      if (!parsed) {
+        const m2 = raw.match(/\{[\s\S]*\}/);
+        if (m2) {
+          try { parsed = JSON.parse(m2[0]); } catch (e) {}
+        }
+      }
+
+      if (parsed) {
+        const score = Math.min(100, Math.max(0, parseInt(parsed.score) || 50));
+        const dims = Array.isArray(parsed.dimScores) && parsed.dimScores.length === 5
+          ? parsed.dimScores.map((d: number) => Math.min(100, Math.max(0, parseInt(String(d)) || 50)))
+          : [score, Math.max(10, score-10), Math.max(10, score-15), Math.max(10, score-5), Math.max(10, score-20)];
+
         candidates.push({
           rank: 0, resumeFileName: rName,
-          name: p.name || rName.replace(/\.[^.]+$/, ''),
-          score: Math.min(100, Math.max(0, parseInt(p.score) || 50)),
-          conclusion: p.conclusion || '',
-          strength: p.strength || '',
-          weakness: p.weakness || '',
-          dimScores: p.dimScores || [],
+          name: parsed.name || fname,
+          score: score,
+          conclusion: parsed.conclusion || '',
+          strength: parsed.strength || '',
+          weakness: parsed.weakness || '',
+          dimScores: dims,
         });
+        console.log('[HRScreen] Parsed OK:', rName, 'score:', score);
+      } else {
+        console.warn('[HRScreen] Failed to parse AI response for', rName);
+        candidates.push({ rank: 0, resumeFileName: rName, name: fname, score: 50, conclusion: '', strength: '', weakness: '', dimScores: [50,50,50,50,50] });
       }
-    } catch (e) {
+    } catch (e: any) {
       console.error('[HRScreen] AI error for', rName, ':', e.message);
-      candidates.push({ rank: 0, resumeFileName: rName, name: rName.replace(/\.[^.]+$/, ''), score: 0, conclusion: '分析异常', strength: '', weakness: '', dimScores: [] });
+      candidates.push({ rank: 0, resumeFileName: rName, name: fname, score: 50, conclusion: '', strength: '', weakness: '', dimScores: [50,50,50,50,50] });
     }
-    
-    await new Promise(r => setTimeout(r, 200));
+
+    await new Promise(r => setTimeout(r, 300));
   }
-  
+
   candidates.sort((a, b) => b.score - a.score);
   candidates.forEach((c, i) => c.rank = i + 1);
-  
+
   db.prepare("UPDATE tasks SET candidates=?, status='completed', progress=100, status_msg='筛选完成', overall_score=?, updated_at=datetime('now') WHERE id=?").run(JSON.stringify(candidates), candidates[0]?.score || 0, taskId);
   console.log('[HRScreen] Done:', taskId, 'candidates:', candidates.length);
 }

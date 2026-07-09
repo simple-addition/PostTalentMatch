@@ -6,8 +6,8 @@
         <p style="color:#909399;font-size:13px">{{ isChinese ? "展示匹配度排名前 15 名候选人" : "Top 15 candidates by match score" }}</p>
       </div>
       <div style="display:flex;gap:8px">
-        <el-button @click=".push('/hr-screening')" size="small">{{ isChinese ? "新建筛选" : "New Screening" }}</el-button>
-        <el-button @click=".push('/')" size="small">{{ isChinese ? "返回首页" : "Back to Home" }}</el-button>
+        <el-button @click="$router.push('/hr-screening')" size="small">{{ isChinese ? "新建筛选" : "New Screening" }}</el-button>
+        <el-button @click="$router.push('/')" size="small">{{ isChinese ? "返回首页" : "Back to Home" }}</el-button>
       </div>
     </div>
     <div v-if="loading" style="text-align:center;padding:80px">
@@ -23,7 +23,7 @@
         <el-button @click="exportReport" :loading="exporting">{{ isChinese ? "导出报告" : "Export Report" }}</el-button>
       </div>
       <div v-for="(c, i) in topCandidates" :key="i" style="margin-bottom:16px">
-        <div style="background:#fff;border-radius:12px;border:1px solid #e8e8e8;overflow:hidden;transition:all 0.2s" @mouseenter=".target.style.boxShadow='0 4px 20px rgba(0,0,0,0.06)'" @mouseleave=".target.style.boxShadow='none'">
+        <div style="background:#fff;border-radius:12px;border:1px solid #e8e8e8;overflow:hidden;transition:all 0.2s" @mouseenter="$event.target.style.boxShadow='0 4px 20px rgba(0,0,0,0.06)'" @mouseleave="$event.target.style.boxShadow='none'">
           <!-- Header Row -->
           <div style="display:flex;align-items:center;padding:14px 20px;background:#fafafa;border-bottom:1px solid #f0f0f0">
             <div :style="{width:32,height:32,borderRadius:6,display:'flex',alignItems:'center',justifyContent:'center',fontWeight:700,fontSize:15,background: i < 3 ? ['#E6A23C','#C0C0C0','#CD7F32'][i] : '#f0f0f0',color: i < 3 ? '#fff' : '#8c8c8c'}">{{ c.rank || i+1 }}</div>
@@ -64,8 +64,8 @@
         </div>
       </div>
       <div style="text-align:center;margin-top:24px">
-        <el-button @click=".push('/hr-screening')">{{ isChinese ? "新建筛选" : "New Screening" }}</el-button>
-        <el-button @click=".push('/')" style="margin-left:12px">{{ isChinese ? "返回首页" : "Back to Home" }}</el-button>
+        <el-button @click="$router.push('/hr-screening')">{{ isChinese ? "新建筛选" : "New Screening" }}</el-button>
+        <el-button @click="$router.push('/')" style="margin-left:12px">{{ isChinese ? "返回首页" : "Back to Home" }}</el-button>
       </div>
     </template>
   </div>
