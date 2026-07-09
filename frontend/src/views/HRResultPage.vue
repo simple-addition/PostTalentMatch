@@ -39,17 +39,17 @@
           </div>
           <div style="display:flex;gap:0">
             <div style="flex:1;min-width:0;padding:16px 20px">
-              <div v-if="c.strength" style="margin-bottom:12px">
+              <div style="margin-bottom:12px">
                 <div style="font-size:13px;font-weight:600;color:#52c41a;margin-bottom:4px">✓ {{ isChinese ? "优势" : "Strengths" }}</div>
-                <div style="font-size:13px;color:#595959;line-height:1.6">{{ c.strength }}</div>
+                <div style="font-size:13px;color:#595959;line-height:1.6">{{ c.strength || (isChinese ? "暂无" : "N/A") }}</div>
               </div>
-              <div v-if="c.weakness" style="margin-bottom:12px">
+              <div style="margin-bottom:12px">
                 <div style="font-size:13px;font-weight:600;color:#ff4d4f;margin-bottom:4px">✗ {{ isChinese ? "不足" : "Weaknesses" }}</div>
-                <div style="font-size:13px;color:#595959;line-height:1.6">{{ c.weakness }}</div>
+                <div style="font-size:13px;color:#595959;line-height:1.6">{{ c.weakness || (isChinese ? "暂无" : "N/A") }}</div>
               </div>
-              <div v-if="c.conclusion" style="margin-bottom:12px">
+              <div style="margin-bottom:12px">
                 <div style="font-size:13px;font-weight:600;color:#1890ff;margin-bottom:4px">ℹ️ {{ isChinese ? "评价" : "Assessment" }}</div>
-                <div style="font-size:13px;color:#595959;line-height:1.6">{{ c.conclusion }}</div>
+                <div style="font-size:13px;color:#595959;line-height:1.6">{{ c.conclusion || (isChinese ? "暂无评价" : "No assessment") }}</div>
               </div>
             </div>
             <div style="width:200px;flex-shrink:0;padding:12px 12px 12px 0;display:flex;flex-direction:column;align-items:center;justify-content:center">

@@ -1,4 +1,4 @@
-﻿const { ANALYSIS_NODES } = require('../models/nodeConfig');
+const { ANALYSIS_NODES } = require('../models/nodeConfig');
 const { v4: uuidv4 } = require('uuid');
 const db = require('../models/database');
 const multer = require('multer');
@@ -290,13 +290,13 @@ async function hrScreenTask(taskId) {
     db.prepare("UPDATE tasks SET progress=?, status_msg='正在评估 ' || ? || ' (' + ? || '/' || ? + ')', updated_at=datetime('now') WHERE id=?").run(pct, rName, (i+1).toString(), total.toString(), taskId);
 
     try {
-      const prompt = 你是职业评估专家。对以下简历进行岗位匹配度评分。
+      const prompt = `你是职业评估专家。对以下简历进行岗位匹配度评分。
 
 岗位描述:
- + task.query.substring(0, 3000) + 
+` + task.query.substring(0, 3000) + `
 
 简历内容:
- + rText.substring(0, 4000) + 
+` + rText.substring(0, 4000) + `
 
 请从以下五个维度评分（0-100）：
 1. 基本面：硬性门槛、学历、经验、基础匹配度
@@ -306,7 +306,7 @@ async function hrScreenTask(taskId) {
 5. 软实力与动机：自我评价、离职原因、文化契合度
 
 仅返回一个纯 JSON 对象，不要包含任何其他文字、不要使用 markdown 代码块：
-{ "score": <0-100>, "dimScores": [<基本面0-100>, <逻辑链0-100>, <成长性0-100>, <含金量0-100>, <软实力与动机0-100>], "conclusion": "<岗位匹配评价>", "strength": "<该简历的核心优势，简洁明了>", "weakness": "<与岗位的不足之处，具体明确>", "name": "<简历中的姓名>" };
+{ "score": <0-100>, "dimScores": [<基本面0-100>, <逻辑链0-100>, <成长性0-100>, <含金量0-100>, <软实力与动机0-100>], "conclusion": "<岗位匹配评价>", "strength": "<该简历的核心优势，简洁明了>", "weakness": "<与岗位的不足之处，具体明确>", "name": "<简历中的姓名>" }`;
 
       console.log('[HRScreen] Calling AI for', rName, 'model:', aiModel);
 
@@ -362,7 +362,7 @@ async function hrScreenTask(taskId) {
       if (parsed) {
         const score = Math.min(100, Math.max(0, parseInt(parsed.score) || 50));
         const dims = Array.isArray(parsed.dimScores) && parsed.dimScores.length === 5
-          ? parsed.dimScores.map((d: number) => Math.min(100, Math.max(0, parseInt(String(d)) || 50)))
+          ? parsed.dimScores.map((d) => Math.min(100, Math.max(0, parseInt(String(d)) || 50)))
           : [score, Math.max(10, score-10), Math.max(10, score-15), Math.max(10, score-5), Math.max(10, score-20)];
 
         candidates.push({
@@ -379,7 +379,7 @@ async function hrScreenTask(taskId) {
         console.warn('[HRScreen] Failed to parse AI response for', rName);
         candidates.push({ rank: 0, resumeFileName: rName, name: fname, score: 50, conclusion: '', strength: '', weakness: '', dimScores: [50,50,50,50,50] });
       }
-    } catch (e: any) {
+    } catch (e) {
       console.error('[HRScreen] AI error for', rName, ':', e.message);
       candidates.push({ rank: 0, resumeFileName: rName, name: fname, score: 50, conclusion: '', strength: '', weakness: '', dimScores: [50,50,50,50,50] });
     }
