@@ -1,4 +1,4 @@
-<template>
+﻿﻿<template>
   <div class="home-page">
     <div class="home-header">
       <h1 class="home-title">职位与简历智能匹配分析平台</h1>
@@ -14,7 +14,15 @@
     <div class="home-cards">
       <div class="home-card" @click="$router.push('/search')">
         <div class="card-icon-wrap blue">
-          <span class="card-icon">🎯</span>
+          <svg class="card-icon" viewBox="0 0 24 24" fill="none" stroke="#1890ff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="12" cy="12" r="3"/>
+  <circle cx="12" cy="12" r="8"/>
+  <circle cx="12" cy="12" r="11"/>
+  <line x1="12" y1="1" x2="12" y2="4"/>
+  <line x1="12" y1="20" x2="12" y2="23"/>
+  <line x1="1" y1="12" x2="4" y2="12"/>
+  <line x1="20" y1="12" x2="23" y2="12"/>
+</svg>
         </div>
         <h2 class="card-title">狩头公司岗位简历评估</h2>
         <p class="card-desc">适合狩头顾问使用，支持全网信息采集与 18 项多维度深度分析。包含企业研判、岗位拆解、简历诊断、面试筹备全流程。</p>
@@ -22,7 +30,11 @@
       </div>
       <div class="home-card" @click="$router.push('/hr-screening')">
         <div class="card-icon-wrap green">
-          <span class="card-icon">🧑‍💼</span>
+          <svg class="card-icon" viewBox="0 0 24 24" fill="none" stroke="#52c41a" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
+  <circle cx="8.5" cy="7" r="4"/>
+  <polyline points="17 11 19 13 23 9"/>
+</svg>
         </div>
         <h2 class="card-title">公司人事简历筛选</h2>
         <p class="card-desc">适合 HR / 招聘主管使用，支持一次性上传最多 100 份简历，系统自动对照岗位要求进行匹配度评估排序，筛选出前 15 名候选人。</p>
@@ -109,7 +121,7 @@ const { t, currentLang, switchLang } = useLang()
 }
 .card-icon-wrap.blue { background: #e6f7ff; }
 .card-icon-wrap.green { background: #f6ffed; }
-.card-icon { font-size: 32px; }
+.card-icon { width: 36px; height: 36px; }
 .card-title {
   font-size: 20px;
   color: #262626;

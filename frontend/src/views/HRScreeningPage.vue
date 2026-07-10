@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <div style="max-width:920px;margin:0 auto;padding:24px">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:24px">
       <div>
@@ -44,6 +44,8 @@ import { ElMessage } from "element-plus"
 import { useLang } from "../lang"
 import { useConfigStore } from "../store/config"
 import api from "../api/http"
+import * as pdfjsLib from "pdfjs-dist"
+pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.0.379/pdf.worker.min.js"
 
 const { t, isChinese } = useLang()
 const store = useConfigStore()
@@ -87,3 +89,4 @@ async function handleStart() {
   finally { loading.value = false }
 }
 </script>
+

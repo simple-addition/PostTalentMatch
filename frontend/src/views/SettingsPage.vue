@@ -1,4 +1,4 @@
-﻿﻿﻿﻿﻿﻿<template>
+﻿﻿﻿﻿﻿﻿﻿﻿<template>
   <div style="max-width:860px;margin:0 auto;padding:24px">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:24px">
       <h2 style="font-size:22px;color:#303133">{{ t("config_title") }}</h2>
@@ -180,6 +180,7 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted } from "vue"
 import { useLang } from "../lang"
+import { useRouter } from "vue-router"
 import { useConfigStore } from "../store/config"
 import { ElMessage } from "element-plus"
 import api from "../api/http"
@@ -189,6 +190,7 @@ const { t, isChinese } = useLang()
 
 
 const store = useConfigStore()
+const router = useRouter()
 const testingIdx = ref<number | null>(null)
 const testingSearch = ref(false)
 const testResultMsg = ref("")
@@ -217,7 +219,7 @@ function saveConfig() {
       if (firstValidIdx >= 0) store.config.defaultModelIdx = firstValidIdx
     }
     localStorage.setItem("global_config", JSON.stringify({ ...store.config }))
-    ElMessage.success(isChinese.value ? "配置已保存" : "Config saved")
+    ElMessage.success(isChinese.value ? "配置已保存" : "Config saved")`n    router.push("/")
   } catch (e: any) {
     ElMessage.error(isChinese.value ? "保存失败: " + e.message : "Save failed: " + e.message)
   }
@@ -313,6 +315,7 @@ async function testSearchApi() {
   } finally { testingSearch.value = false }
 }
 </script>
+
 
 
 

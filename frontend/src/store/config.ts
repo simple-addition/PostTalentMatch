@@ -1,4 +1,4 @@
-﻿﻿﻿﻿﻿﻿import { defineStore } from "pinia"
+﻿﻿﻿﻿﻿﻿﻿﻿import { defineStore } from "pinia"
 import { ref, computed } from "vue"
 
 export interface AiModelEntry {
@@ -87,7 +87,7 @@ const DEFAULT_CONFIG: GlobalConfig = {
   currentModel: "gpt-4o",
   apiBaseUrl: "https://api.openai.com/v1",
   apiKey: "",
-  useSingleAsDefault: true,
+  useSingleAsDefault: false,
   defaultModelIdx: -1,
   models: [],
   primarySearchEngine: "bing_cn",
@@ -229,4 +229,5 @@ export const useConfigStore = defineStore("config", () => {
     updateConfig,
   }
 })
+
 
