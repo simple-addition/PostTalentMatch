@@ -282,7 +282,7 @@ async function hrScreenTask(taskId) {
     const fname = rName.replace(/\.[^\.]+$/, '');
 
     if (!rText || rText.trim().length < 10) {
-      candidates.push({ rank: 0, resumeFileName: rName, name: fname, score: 50, summary: '', weakness: '', dimScores: [50,50,50,50,50] });
+      candidates.push({ rank: 0, resumeFileName: rName, name: fname, score: 50, summary: '', strength: '', weakness: '', dimScores: [50,50,50,50,50] });
       continue;
     }
 
@@ -299,17 +299,21 @@ async function hrScreenTask(taskId) {
   ${rText.substring(0, 4000)}
 
 请从以下五个维度评分（0-100）：
-1. 基本面：硬性门槛、学历、经验、基础匹配度
+1. 基本面：硬性门槛、学历、经验、基础匹配度（严格遵守岗位硬性要求，如年龄、学历、专业不匹配则扣分）
 2. 逻辑链：时间线、空窗期、职业稳定性
 3. 成长性：职级跃迁、职责升级
 4. 含金量：工作内容、量化成果、核心贡献
 5. 软实力与动机：自我评价、离职原因、文化契合度
 
+重要规则：必须严格匹配岗位硬性要求（年龄、学历、专业、工作年限等），如候选人不满足某项硬性要求，score 必须大幅扣减（扣15-30分）。不要给不符合硬性条件的候选人打高分。
+
 结果要求：
-- strength 和 weakness 分别按五个维度逐条展开，每条格式为「维度名：内容」，用\n换行
+- strength：对简历优势的客观总结，150-200字，不分维度不分条目，用一段话描述候选人核心胜任力
+- weakness 按五个维度逐条指出不足，每条格式为「维度名：内容」，用\n换行
+- name：必须从简历内容中提取真实的候选人姓名，不要使用占位符
 - 不要包含 conclusion 字段
 仅返回一个纯 JSON 对象，不要包含任何其他文字、不要使用 markdown 代码块：
-{ "score": <0-100>, "dimScores": [<基本面0-100>, <逻辑链0-100>, <成长性0-100>, <含金量0-100>, <软实力与动机0-100>], "strength": "「基本面：内容」\n「逻辑链：内容」", "weakness": "「基本面：不足」\n「含金量：不足」", "name": "<简历中的姓名>" }`;
+{ "score": <0-100>, "dimScores": [<基本面0-100>, <逻辑链0-100>, <成长性0-100>, <含金量0-100>, <软实力与动机0-100>], "strength": "150-200字的一段话描述候选人核心优势和胜任力", "weakness": "「基本面：不足」\n「含金量：不足」", "name": "<从简历中提取的真实姓名>" }`;
 
       console.log('[HRScreen] Calling AI for', rName, 'model:', aiModel);
 
@@ -373,18 +377,19 @@ async function hrScreenTask(taskId) {
           name: parsed.name || fname,
           score: score,
           conclusion: parsed.conclusion || '',
-          summary: parsed.summary || parsed.strength || '',
+          summary: parsed.summary || '',
+          strength: parsed.strength || parsed.summary || '',
           weakness: parsed.weakness || '',
           dimScores: dims,
         });
         console.log('[HRScreen] Parsed OK:', rName, 'score:', score);
       } else {
         console.warn('[HRScreen] Failed to parse AI response for', rName);
-        candidates.push({ rank: 0, resumeFileName: rName, name: fname, score: 50, summary: '', weakness: '', dimScores: [50,50,50,50,50] });
+        candidates.push({ rank: 0, resumeFileName: rName, name: fname, score: 50, summary: '', strength: '', weakness: '', dimScores: [50,50,50,50,50] });
       }
     } catch (e) {
       console.error('[HRScreen] AI error for', rName, ':', e.message);
-      candidates.push({ rank: 0, resumeFileName: rName, name: fname, score: 50, summary: '', weakness: '', dimScores: [50,50,50,50,50] });
+      candidates.push({ rank: 0, resumeFileName: rName, name: fname, score: 50, summary: '', strength: '', weakness: '', dimScores: [50,50,50,50,50] });
     }
 
     await new Promise(r => setTimeout(r, 300));
@@ -800,7 +805,8 @@ const aiRes2 = await axios.post(aiBaseUrl+'/chat/completions', {
                 name: parsed.name || rName.replace(/\.[^.]+$/, ''),
                 score: Math.min(100, Math.max(0, parseInt(parsed.score) || 50)),
                 conclusion: parsed.conclusion || '',
-                summary: parsed.summary || parsed.strength || '',
+                summary: parsed.summary || '',
+                strength: parsed.strength || parsed.summary || '',
                 weakness: parsed.weakness || '',
                 position: '',
                 company: '',
@@ -810,7 +816,7 @@ const aiRes2 = await axios.post(aiBaseUrl+'/chat/completions', {
             console.error('[Candidates] AI error for', rName, ':', e.message);
             candidates.push({
               rank: 0, resumeFileName: rName, name: rName.replace(/\.[^.]+$/, ''),
-              score: 50, conclusion: '分析异常', summary: '', weakness: '',
+              score: 50, conclusion: '分析异常', summary: '', strength: '', weakness: '',
               position: '', company: '',
             });
           }
@@ -877,6 +883,7 @@ router.post('/parse-resume', (req, res) => {
     res.json({ text: resumeText, fileName: req.file.originalname, length: resumeText.length });
   });
 });
+
 
 
 

@@ -1,4 +1,4 @@
-﻿﻿<template>
+﻿﻿﻿﻿﻿﻿<template>
   <div class="home-page">
     <div class="home-header">
       <h1 class="home-title">职位与简历智能匹配分析平台</h1>

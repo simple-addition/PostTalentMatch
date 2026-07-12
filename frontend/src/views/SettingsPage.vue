@@ -1,4 +1,4 @@
-﻿﻿﻿﻿﻿﻿﻿﻿<template>
+﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿<template>
   <div style="max-width:860px;margin:0 auto;padding:24px">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:24px">
       <h2 style="font-size:22px;color:#303133">{{ t("config_title") }}</h2>
@@ -219,8 +219,9 @@ function saveConfig() {
       if (firstValidIdx >= 0) store.config.defaultModelIdx = firstValidIdx
     }
     localStorage.setItem("global_config", JSON.stringify({ ...store.config }))
-    ElMessage.success(isChinese.value ? "配置已保存" : "Config saved")`n    router.push("/")
-  } catch (e: any) {
+    ElMessage.success(isChinese.value ? "配置已保存" : "Config saved");
+    router.push("/")
+  } catch (e) {
     ElMessage.error(isChinese.value ? "保存失败: " + e.message : "Save failed: " + e.message)
   }
 }

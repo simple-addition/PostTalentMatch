@@ -141,3 +141,5 @@ data/uploads/
 # === OS files ===
 Thumbs.db
 .DS_Store
+
+gen_files.py
