@@ -761,7 +761,7 @@ const aiRes = await axios.post(aiBaseUrl+'/chat/completions', {
       const taskRow = db.prepare("SELECT resume_texts, resume_file_names FROM tasks WHERE id = ?").get(taskId);
       const resumeTextsArr = taskRow?.resume_texts ? JSON.parse(taskRow.resume_texts) : [];
       const resumeFileNamesArr = taskRow?.resume_file_names ? JSON.parse(taskRow.resume_file_names) : [];
-      if (resumeTextsArr.length > 1) {
+      if (resumeTextsArr.length > 0) {
         console.log('[Candidates] Analyzing', resumeTextsArr.length, 'resumes...');
         db.prepare("UPDATE tasks SET status_msg='正在对多份简历进行排名分析...', updated_at=datetime('now') WHERE id=?").run(taskId);
         
@@ -883,6 +883,7 @@ router.post('/parse-resume', (req, res) => {
     res.json({ text: resumeText, fileName: req.file.originalname, length: resumeText.length });
   });
 });
+
 
 
 

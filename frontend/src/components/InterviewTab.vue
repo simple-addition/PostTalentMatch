@@ -1,8 +1,6 @@
 ﻿<template>
   <div>
-    <div v-if="!candidates || candidates.length === 0" style="text-align:center;padding:40px;color:#999">
-      {{ t("status_no_data") }}
-    </div>
+    <div v-if="(!candidates || candidates.length === 0) && interviewAnalyses.length === 0" style="text-align:center;padding:40px;color:#999">{{ t("status_no_data") }}</div>
     <div v-else>
       <!-- 岗位分析基础部分 -->
       <div v-if="interviewAnalyses.length > 0" style="margin-bottom:20px">
@@ -15,24 +13,26 @@
       </div>
 
       <!-- 每人简历定制的面试题 -->
-      <div v-for="(cand, idx) in topCandidates" :key="idx" style="margin-bottom:16px">
-        <el-card shadow="never" style="border-radius:8px;border:1px solid #e4e7ed;border-left:4px solid #409EFF">
-          <template #header>
-            <div style="display:flex;align-items:center;gap:8px">
-              <span style="font-weight:600;font-size:15px;color:#303133">{{ cand.name || cand.resumeFileName || ("候选人 " + (idx+1)) }}</span>
-              <el-tag size="small" :type="scoreType(cand.score)" effect="plain">{{ isChinese ? "匹配度" : "Match" }}: {{ cand.score || "-" }}%</el-tag>
+      <div v-if="candidates && candidates.length > 0">
+        <div v-for="(cand, idx) in topCandidates" :key="idx" style="margin-bottom:16px">
+          <el-card shadow="never" style="border-radius:8px;border:1px solid #e4e7ed;border-left:4px solid #409EFF">
+            <template #header>
+              <div style="display:flex;align-items:center;gap:8px">
+                <span style="font-weight:600;font-size:15px;color:#303133">{{ cand.name || cand.resumeFileName || ("候选人 " + (idx+1)) }}</span>
+                <el-tag size="small" :type="scoreType(cand.score)" effect="plain">{{ isChinese ? "匹配度" : "Match" }}: {{ cand.score || "-" }}%</el-tag>
+              </div>
+            </template>
+            <div style="font-size:13px;color:#666;margin-bottom:12px">
+              {{ isChinese ? "基于该候选人简历与岗位要求生成的个性化面试问题：" : "Personalized interview questions based on resume & JD:" }}
             </div>
-          </template>
-          <div style="font-size:13px;color:#666;margin-bottom:12px">
-            {{ isChinese ? "基于该候选人简历与岗位要求生成的个性化面试问题：" : "Personalized interview questions based on resume & JD:" }}
-          </div>
-          <div v-for="(q, qi) in generateQuestions(cand, idx)" :key="qi" style="margin-bottom:10px;padding:10px 14px;background:#f8f9fa;border-radius:6px;border-left:3px solid #409EFF">
-            <div style="font-weight:600;font-size:13px;color:#409EFF;margin-bottom:4px">{{ isChinese ? "问题 " : "Q" }}{{ qi + 1 }}: {{ q.question }}</div>
-            <div v-if="q.purpose" style="font-size:12px;color:#666;margin-top:4px;padding:6px 8px;background:#eef5ff;border-radius:4px">
-              <span style="font-weight:600">{{ isChinese ? "考察目的" : "Purpose" }}:</span> {{ q.purpose }}
+            <div v-for="(q, qi) in generateQuestions(cand, idx)" :key="qi" style="margin-bottom:10px;padding:10px 14px;background:#f8f9fa;border-radius:6px;border-left:3px solid #409EFF">
+              <div style="font-weight:600;font-size:13px;color:#409EFF;margin-bottom:4px">{{ isChinese ? "问题 " : "Q" }}{{ qi + 1 }}: {{ q.question }}</div>
+              <div v-if="q.purpose" style="font-size:12px;color:#666;margin-top:4px;padding:6px 8px;background:#eef5ff;border-radius:4px">
+                <span style="font-weight:600">{{ isChinese ? "考察目的" : "Purpose" }}:</span> {{ q.purpose }}
+              </div>
             </div>
-          </div>
-        </el-card>
+          </el-card>
+        </div>
       </div>
     </div>
   </div>
